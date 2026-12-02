@@ -81,6 +81,30 @@ describe("route focus lifecycle", () => {
   });
 });
 
+describe("a cancelled focus task", () => {
+  it("does not refocus or disrupt a newer route if its callback is invoked", () => {
+    const game = mount();
+    const focus = vi.spyOn($("board"), "focus");
+    vi.useFakeTimers();
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    try {
+      game.openLevel(0);
+      const stale = timers.mock.calls.find(([, ms]) => ms === 30)?.[0];
+      expect(stale).toBeTypeOf("function");
+      game.openLevel(1);
+      if (typeof stale === "function") stale();
+      expect(focus).not.toHaveBeenCalled();
+      // The newer route's timer still runs normally if nothing moves focus.
+      vi.advanceTimersByTime(31);
+      expect(focus).toHaveBeenCalledTimes(1);
+    } finally {
+      timers.mockRestore();
+      vi.useRealTimers();
+      focus.mockRestore();
+    }
+  });
+});
+
 describe("campaign route entry", () => {
   it("offers only the first playable route from Help with no progress", async () => {
     mount();

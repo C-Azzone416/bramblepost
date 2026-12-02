@@ -221,12 +221,18 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     // the route is replaced, or this game is disposed.
     const target = $("board");
     const owner = target.ownerDocument;
+    let pending = true;
     const cancel = () => {
+      if (!pending) return;
+      pending = false;
       clearTimeout(timer);
       owner.removeEventListener("focusin", cancel);
-      cancelRouteFocus = undefined;
+      if (cancelRouteFocus === cancel) cancelRouteFocus = undefined;
     };
     const timer = setTimeout(() => {
+      // A callback already queued by the browser must not take focus or clear
+      // a newer route's cleanup after its own focus operation was cancelled.
+      if (!pending) return;
       cancel();
       if (!target.isConnected) return;
       try {

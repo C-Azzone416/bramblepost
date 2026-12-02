@@ -215,9 +215,11 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
         w,
       );
     });
-    // A sprout silhouette marks the first regional plate without changing the other wedges.
-    const sprout = el("g", { "data-wheel-motif": "spring-sprout", "aria-hidden": "true", transform: "translate(15 -16)" }, w);
-    el("path", { d: "M0 6Q2-1 1-6M1-1Q-7-1-7-7Q-1-7 1-1M2 0Q4-8 10-8Q9-2 2 0", fill: "none", stroke: "#153f38", "stroke-width": 2.8, "stroke-linecap": "round", "stroke-linejoin": "round" }, sprout);
+    if (now === "spring") {
+      // A sprout silhouette marks the first regional plate without changing the other wedges.
+      const sprout = el("g", { "data-wheel-motif": "spring-sprout", "aria-hidden": "true", transform: "translate(15 -16)" }, w);
+      el("path", { d: "M0 6Q2-1 1-6M1-1Q-7-1-7-7Q-1-7 1-1M2 0Q4-8 10-8Q9-2 2 0", fill: "none", stroke: "#153f38", "stroke-width": 2.8, "stroke-linecap": "round", "stroke-linejoin": "round" }, sprout);
+    }
     el("circle", { r: 9, fill: LOOK.nodeRim }, w);
   }
 

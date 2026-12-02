@@ -64,6 +64,11 @@
 .vseason.locked b,.vseason.soon b{color:var(--ink-soft)}
 .vseason.locked small,.vseason.soon small{color:var(--muted-locked)}
 
+/* The Spring stamp uses the same reopened water, crossing and hedgerow landmarks as the atlas. */
+.vseason.spring.open{border-top-color:#618257;background:#f7f0dc;overflow:hidden}
+.vseason.spring.open::before{content:"";display:block;height:34px;margin:-10px -14px 7px;background:#b3c68d url("./art/thistledown-season.svg") center 49%/cover no-repeat;border-bottom:1px solid #b9a982;pointer-events:none}
+
+
 @media (max-width:860px){
   .vbody{grid-template-columns:1fr}
   .vstage{border-radius:16px;outline-width:4px}

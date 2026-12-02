@@ -47,6 +47,40 @@ afterEach(() => {
   localStorage.clear();
 });
 
+describe("route focus lifecycle", () => {
+  it("cleans up a pending board focus when leaving or disposing its route", () => {
+    const game = mount();
+    const add = vi.spyOn(document, "addEventListener");
+    const remove = vi.spyOn(document, "removeEventListener");
+    const focus = vi.spyOn($("board"), "focus");
+    vi.useFakeTimers();
+    try {
+      game.openLevel(0);
+      const first = add.mock.calls.find(([type]) => type === "focusin")?.[1];
+      expect(first).toBeTypeOf("function");
+      $("toRoutes").click();
+      expect(remove).toHaveBeenCalledWith("focusin", first);
+      vi.advanceTimersByTime(31);
+      expect(focus).not.toHaveBeenCalled();
+
+      add.mockClear();
+      game.openLevel(0);
+      const second = add.mock.calls.find(([type]) => type === "focusin")?.[1];
+      expect(second).toBeTypeOf("function");
+      game.dispose();
+      app = undefined;
+      expect(remove).toHaveBeenCalledWith("focusin", second);
+      vi.advanceTimersByTime(31);
+      expect(focus).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      add.mockRestore();
+      remove.mockRestore();
+      focus.mockRestore();
+    }
+  });
+});
+
 describe("campaign route entry", () => {
   it("offers only the first playable route from Help with no progress", async () => {
     mount();

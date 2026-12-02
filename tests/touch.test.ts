@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The board's one input path: Pointer Events for taps and swipes (what a finger sends), and the Turn back button. */
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ROUTES, type Route } from "../src/levels";
 import { MB, MX, MY, T, TILT, projY } from "../src/ui/draw";
 import { MIN_TARGET_PX, OVERFLOW_PX, hitExtent } from "../src/ui/board";
@@ -70,6 +70,7 @@ beforeAll(() => {
   board.setPointerCapture = () => {};
   board.releasePointerCapture = () => {};
 });
+afterAll(() => bp?.dispose());
 beforeEach(async () => {
   Object.assign(ctm, { a: 1, d: 1, e: 0, f: 0 });
   tiltOn = false;

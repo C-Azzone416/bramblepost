@@ -180,8 +180,10 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
 
   /** Bumped whenever the game a walk belongs to goes away (leave, restart, open another route); stale delivery callbacks check it. */
   let run = 0;
+  let cancelRouteFocus: (() => void) | undefined;
   function endRun() {
     run++;
+    cancelRouteFocus?.();
     board.cancelWalk();
     board.stopAmbient();
   }
@@ -215,19 +217,26 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     board.build();
     render();
     if (!keepScroll) scrollTop();
-    const focusRun = run;
-    let focusMoved = false;
-    const onFocus = () => { focusMoved = true; };
-    document.addEventListener("focusin", onFocus);
-    setTimeout(() => {
-      document.removeEventListener("focusin", onFocus);
-      if (focusMoved || run !== focusRun) return;
+    // Let the view paint, but never take focus back after the player moves it,
+    // the route is replaced, or this game is disposed.
+    const target = $("board");
+    const owner = target.ownerDocument;
+    const cancel = () => {
+      clearTimeout(timer);
+      owner.removeEventListener("focusin", cancel);
+      cancelRouteFocus = undefined;
+    };
+    const timer = setTimeout(() => {
+      cancel();
+      if (!target.isConnected) return;
       try {
-        $("board").focus({ preventScroll: true });
+        target.focus({ preventScroll: true });
       } catch {
         /* ignore */
       }
     }, 30);
+    cancelRouteFocus = cancel;
+    owner.addEventListener("focusin", cancel);
   }
 
   function scrollTop() {

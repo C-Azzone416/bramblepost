@@ -79,7 +79,9 @@ export interface GameState {
 
 export interface GameApi {
   readonly G: GameState | null;
+  /** Direct jump for the campaign map and development tools; other player entry points gate before calling. */
   openLevel(i: number, keepScroll?: boolean): void;
+  showHelp(): void;
   tryMove(m: Move): void;
   undo(): void;
   restart(): void;
@@ -115,6 +117,8 @@ export type AfterRoute = (result: RouteResult, onContinue: () => void) => void |
 export interface GameOptions {
   /** Called when the player leaves a route ("Routes" button, "All routes" on a card). Without it, the route list shows. */
   onLeave?: () => void;
+  /** Campaign navigation guard for Help cards and Next route. */
+  canPlay?(route: string, best: SaveData["best"]): boolean;
   /** Plays after a finished route, before the Route complete card (the door scene). */
   afterRoute?: AfterRoute;
 }
@@ -127,10 +131,16 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   const g = (): GameState => G!;
 
   /* ---------- route select ---------- */
+  function canPlay(i: number): boolean {
+    const route = routes[i];
+    return !!route && (opts.canPlay?.(route.id, save.best) ?? true);
+  }
+
   function renderRoutes() {
     const list = $("routeList");
     list.innerHTML = "";
     routes.forEach((L, i) => {
+      if (!canPlay(i)) return;
       const b = document.createElement("button");
       b.type = "button";
       b.className = "rcard" + (L.sunday ? " sunday" : "");
@@ -148,9 +158,18 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
         (L.tag ? `<span class="tag${L.sunday ? " red" : ""}">${L.tag}</span>` : "") +
         `<h3>${L.name}</h3><p>${L.blurb}</p><div class="icons">${icons}</div>` +
         `<div class="foot"><span>${P.w} × ${P.h} · par ${L.par}</span><span class="srow" aria-label="${n} of 3 stars">${starRow(n)}</span></div>`;
-      b.addEventListener("click", () => openLevel(i));
+      b.addEventListener("click", () => {
+        if (canPlay(i)) openLevel(i);
+      });
       list.appendChild(b);
     });
+  }
+
+  function showHelp() {
+    renderRoutes();
+    $("routesView").hidden = false;
+    scrollTop();
+    $("routesTitle").focus();
   }
 
   /* ---------- game state ---------- */
@@ -161,8 +180,10 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
 
   /** Bumped whenever the game a walk belongs to goes away (leave, restart, open another route); stale delivery callbacks check it. */
   let run = 0;
+  let cancelRouteFocus: (() => void) | undefined;
   function endRun() {
     run++;
+    cancelRouteFocus?.();
     board.cancelWalk();
     board.stopAmbient();
   }
@@ -196,19 +217,32 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     board.build();
     render();
     if (!keepScroll) scrollTop();
-    const focusRun = run;
-    let focusMoved = false;
-    const onFocus = () => { focusMoved = true; };
-    document.addEventListener("focusin", onFocus);
-    setTimeout(() => {
-      document.removeEventListener("focusin", onFocus);
-      if (focusMoved || run !== focusRun) return;
+    // Let the view paint, but never take focus back after the player moves it,
+    // the route is replaced, or this game is disposed.
+    const target = $("board");
+    const owner = target.ownerDocument;
+    let pending = true;
+    const cancel = () => {
+      if (!pending) return;
+      pending = false;
+      clearTimeout(timer);
+      owner.removeEventListener("focusin", cancel);
+      if (cancelRouteFocus === cancel) cancelRouteFocus = undefined;
+    };
+    const timer = setTimeout(() => {
+      // A callback already queued by the browser must not take focus or clear
+      // a newer route's cleanup after its own focus operation was cancelled.
+      if (!pending) return;
+      cancel();
+      if (!target.isConnected) return;
       try {
-        $("board").focus({ preventScroll: true });
+        target.focus({ preventScroll: true });
       } catch {
         /* ignore */
       }
     }, 30);
+    cancelRouteFocus = cancel;
+    owner.addEventListener("focusin", cancel);
   }
 
   function scrollTop() {
@@ -224,9 +258,8 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     endRun();
     G = null;
     $("gameView").hidden = true;
-    renderRoutes();
     if (opts.onLeave) opts.onLeave();
-    else $("routesView").hidden = false;
+    else showHelp();
     scrollTop();
   }
 
@@ -438,6 +471,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     clearToast,
     renderSide: () => satchel.renderSide(),
     openLevel,
+    canPlay,
     restart,
     undo,
     backToRoutes,
@@ -448,22 +482,25 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     board.render(anim);
   }
 
-  $("ccwBtn").addEventListener("click", () => {
-    if (G && G.sel >= 0) tryMove({ t: "r", i: G.sel, d: -1 });
-  });
+  for (const [id, d] of [["ccwBtn", -1], ["cwBtn", 1]] as const) {
+    $(id).addEventListener("click", () => {
+      if (G && G.sel >= 0) tryMove({ t: "r", i: G.sel, d });
+    });
+  }
   $("undoBtn").addEventListener("click", undo);
   $("restartBtn").addEventListener("click", restart);
   $("toRoutes").addEventListener("click", backToRoutes);
 
   armSound();
 
-  renderRoutes();
+  if (!opts.canPlay) renderRoutes();
 
   return {
     get G() {
       return G;
     },
     openLevel,
+    showHelp,
     tryMove,
     undo,
     restart,

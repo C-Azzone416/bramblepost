@@ -7,15 +7,17 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { allMoves, apply, canRotate, deliverChain, parse, solveOrder, teapot, type Move } from "../src/engine";
+import { markEndingSeen } from "../src/door/endingSave";
 import { ROUTES, type Route } from "../src/levels";
-import { SAVE_KEY } from "../src/ui/save";
+import { SAVE_KEY, loadSave, persist } from "../src/ui/save";
 import { createSatchel } from "../src/ui/satchel";
-import { mountApp } from "../src/ui/mount";
-import type { GameApi } from "../src/ui/game";
+import { mountApp, type App } from "../src/ui/mount";
+import { saveCurrent } from "../src/village/current";
+import { NEIGHBOURHOODS } from "../src/village/data";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const $ = (id: string) => document.getElementById(id)!;
-let bp: GameApi;
+let bp: App;
 const G = () => bp.G!;
 
 async function waitIdle() {
@@ -63,15 +65,34 @@ beforeAll(async () => {
 });
 
 describe("route list", () => {
-  it("shows a card for every route", () => {
-    expect(document.querySelectorAll("#routeList .rcard")).toHaveLength(ROUTES.length);
+  it("does not preload hidden route cards before opening Help", () => {
+    expect(document.querySelectorAll("#routeList .rcard")).toHaveLength(0);
   });
 });
 
 describe("every route at par", () => {
   ROUTES.forEach((L, li) => {
-    it(`${L.name}: 3 stars, finish card on top, Next route works`, async () => {
-      bp.openLevel(li);
+    it(`${L.name}: 3 stars, finish card on top, campaign navigation works`, async () => {
+      const hoodIndex = NEIGHBOURHOODS.findIndex((h) => h.routes.includes(L.id));
+      const hood = NEIGHBOURHOODS[hoodIndex];
+      // Seed only prerequisites so any one case can run independently. Keep earlier
+      // real finishes intact: one-star fixture records cannot satisfy the suite's
+      // final assertion that every route actually earned three stars.
+      const save = loadSave();
+      for (const prior of ROUTES.slice(0, li)) {
+        save.best[prior.id] ??= { stars: 1, moves: prior.par + 4 };
+      }
+      persist(save);
+      for (const [i, prior] of NEIGHBOURHOODS.slice(0, hoodIndex).entries()) {
+        markEndingSeen(undefined, i === 0 ? undefined : prior.routes.at(-1));
+      }
+      saveCurrent(hood.id);
+      bp.reloadProgress();
+      bp.map.show();
+      expect(bp.map.village).toBe(hood.id);
+      bp.map.select(L.id);
+      $("mapStart").click();
+      expect(G().L.id).toBe(L.id);
       expect($("gameView").hidden).toBe(false);
       expect(document.querySelectorAll("#plist li")).toHaveLength(L.parcels.length);
       expect(document.querySelectorAll("#board .hdl").length).toBeGreaterThan(0);
@@ -97,16 +118,22 @@ describe("every route at par", () => {
       expect(+getComputedStyle($("done")).zIndex).toBeGreaterThan(+getComputedStyle($("toast")).zIndex);
       expect($("toast").classList.contains("show")).toBe(false);
 
+      expect(loadSave().best[L.id]).toEqual({ stars: 3, moves: L.par });
       const next = document.querySelector<HTMLButtonElement>('#done [data-act="next"]');
-      const routes = document.querySelector('#done [data-act="routes"]');
-      if (li < ROUTES.length - 1) {
+      const routes = document.querySelector<HTMLButtonElement>('#done [data-act="routes"]');
+      if (hood.routes.at(-1) !== L.id) {
+        expect(next).not.toBeNull();
         next!.click();
         expect(G().li).toBe(li + 1);
         expect(G().phase).toBe("sort");
         expect($("done").hidden).toBe(true);
       } else {
         expect(next).toBeNull();
-        expect(routes).not.toBeNull();
+        expect(routes?.textContent).toBe("Village map");
+        routes!.click();
+        expect($("mapView").hidden).toBe(false);
+        expect(bp.map.village).toBe(hood.id);
+        expect(bp.G).toBeNull();
       }
     });
   });
@@ -125,25 +152,13 @@ describe("Mill Pond rules", () => {
   it("first move locks the order; undo back to sorting", async () => {
     bp.openLevel(li);
     expect(G().order).toEqual(L.def);
-    await play({ t: "r", i: 0, d: 1 });
+    await play({ t: "r", i: 6, d: 1 });
     expect(G().moves).toBe(1);
     expect(G().phase).toBe("play");
     expect(document.querySelector("[data-up]")).toBeNull();
     bp.undo();
     expect(G().moves).toBe(0);
     expect(G().phase).toBe("sort");
-  });
-
-  it("a late pie arrives cold and caps the stars", async () => {
-    bp.openLevel(li);
-    G().order = L.solution.order.slice();
-    // Four turns restore the board while using the spare cups, so the known solution delivers the pie late.
-    for (let k = 0; k < 4; k++) await play({ t: "r", i: 0, d: 1 });
-    for (const m of L.solution.moves) await play(m);
-    await sleep(300);
-    expect(G().phase).toBe("done");
-    expect(doneText()).toMatch(/pie arrived cold/);
-    expect(starsLabel()).toMatch(/[12] of 3/);
   });
 
   it("no card while one cup is left, and a last-cup warning", async () => {
@@ -172,7 +187,7 @@ describe("Mill Pond rules", () => {
 
   it("moves are blocked on an empty pot, and Undo steps back one cup", async () => {
     const pot = teapot(L.par);
-    await play({ t: "r", i: 0, d: 1 });
+    await play({ t: "r", i: 6, d: 1 });
     expect(G().moves).toBe(pot);
     (document.querySelector('#done [data-act="undo"]') as HTMLButtonElement).click();
     expect(G().phase).toBe("play");
@@ -205,6 +220,31 @@ describe("Mill Pond rules", () => {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY)!);
     expect(saved.best[L.id]).toEqual({ stars: 3, moves: L.par });
   });
+});
+
+it("a late timed pie arrives cold and caps the stars", async () => {
+  const li = ROUTES.findIndex((r) => r.id === "willow");
+  const L = ROUTES[li];
+  bp.openLevel(li);
+  G().order = L.solution.order.slice();
+  // Four harmless turns restore the board and use the spare cups before the timed delivery.
+  const candidate = G().P.kind.findIndex((k, i) => {
+    if (k !== "m") return false;
+    let v = G().v;
+    for (let n = 0; n < 4; n++) {
+      if (!canRotate(G().P, v, i)) return false;
+      v = apply(G().P, v, { t: "r", i, d: 1 });
+      if (deliverChain(G().P, v, G().order, 0).length) return false;
+    }
+    return true;
+  });
+  expect(candidate).toBeGreaterThanOrEqual(0);
+  for (let k = 0; k < 4; k++) await play({ t: "r", i: candidate, d: 1 });
+  for (const m of L.solution.moves) await play(m);
+  await sleep(300);
+  expect(G().phase).toBe("done");
+  expect(doneText()).toMatch(/pie arrived cold/);
+  expect(starsLabel()).toMatch(/[12] of 3/);
 });
 
 describe("satchel and board rules", () => {

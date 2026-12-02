@@ -10,11 +10,15 @@ import { mountApp, type AppOptions } from "./ui/mount";
 const root = document.getElementById("app")!;
 const opts: AppOptions = { afterRoute: withEnding(withLetters(doorAfterRoute())), onEnterVillage: villageIntro({ intros: introsForPack(pack) }) };
 
-// Preview tools (#120): dev server only, and never with the story pack. A production build drops this branch and
-// the whole src/preview folder with it.
-if (import.meta.env.DEV && pack.mode !== "story")
+// The owner-only hosted preview uses an explicit build mode and includes only campaign routes.
+if (import.meta.env.MODE === "private-playtest" && pack.mode === "standard")
   void import("./preview")
-    .then((p) => p.bootPreview(root, [...ROUTES, ...p.TWIST_PREVIEW], opts))
+    .then((p) => p.bootPreview(root, ROUTES, opts, { hosted: true }))
+    .catch(() => mountApp(root, ROUTES, opts));
+// Normal builds drop both entry points. Local dev still includes the mechanic demos.
+else if (import.meta.env.DEV && pack.mode !== "story")
+  void Promise.all([import("./preview"), import("./preview/twists")])
+    .then(([p, t]) => p.bootPreview(root, [...ROUTES, ...t.TWIST_PREVIEW], opts))
     .catch(() => mountApp(root, ROUTES, opts));
 else mountApp(root, ROUTES, opts);
 

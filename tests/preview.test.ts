@@ -713,3 +713,22 @@ describe("production build", () => {
     for (const marker of ["pvToggle", "Preview tools", SCRATCH_PREFIX, SESSION_KEY, ...twistMarkers]) expect(files.some((t) => t.includes(marker))).toBe(false);
   });
 });
+
+describe("private hosted playtest build", () => {
+  let out: string;
+  beforeAll(() => {
+    out = fs.mkdtempSync(path.join(os.tmpdir(), "bramblepost-playtest-"));
+    execFileSync(process.execPath, [path.resolve("node_modules/vite/bin/vite.js"), "build", "--mode", "private-playtest", "--outDir", out, "--logLevel", "silent"], {
+      env: { ...process.env, NODE_ENV: "production", VITE_STORY_PACK: "stand-in", VITEST: "" },
+      stdio: "ignore",
+    });
+  });
+  afterAll(() => fs.rmSync(out, { recursive: true, force: true }));
+
+  it("includes the isolated test tools, forces standard, and excludes local demo routes", () => {
+    const assets = fs.readdirSync(path.join(out, "assets")).map((f) => fs.readFileSync(path.join(out, "assets", f), "utf8")).join("\n");
+    for (const marker of ["pvToggle", "Playtest mode", SCRATCH_PREFIX, SESSION_KEY]) expect(assets).toContain(marker);
+    expect(assets).toMatch(/mode:\x60standard\x60|mode:"standard"/);
+    for (const marker of TWIST_PREVIEW.flatMap((r) => [r.id, r.teach])) expect(assets).not.toContain(marker);
+  });
+});

@@ -1,5 +1,5 @@
 /**
- * Phone smoke test (npm run phone-pass): map -> opening routes -> one tap and one swipe, no sideways scroll.
+ * Phone smoke test (npm run phone-pass): map -> opening routes -> select, turn and swipe, no sideways scroll.
  * Taps are real touch taps; the swipe is a touch-typed pointer sequence (WebKit has no CDP touch drag).
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -24,7 +24,7 @@ const cellCentre = async (page: Page, i: number) => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 
-test("map, route 1, one rotation tap", async ({ page }, info) => {
+test("map, route 1, free selection and both turn buttons", async ({ page }, info) => {
   const shot = (n: string) => process.env.CI ? Promise.resolve() : page.screenshot({ path: `test-results/phone-pass/${info.project.name}-${n}.png` });
   await startFromTitle(page);
   await page.locator("#villageSvg").waitFor();
@@ -37,9 +37,24 @@ test("map, route 1, one rotation tap", async ({ page }, info) => {
   await expect(board.locator("[data-cell]")).toHaveCount(16);
   await board.scrollIntoViewIfNeeded();
   const t = await cellCentre(page, 5);
+  const left = page.getByRole("button", { name: "Turn left", exact: true });
+  const right = page.getByRole("button", { name: "Turn right", exact: true });
+  for (const turn of [left, right]) {
+    await expect(turn).toBeDisabled();
+    expect((await turn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  const untouched = await page.locator("#moveCount").innerText();
   await page.touchscreen.tap(t.x, t.y);
+  await expect(page.locator("#moveCount")).toHaveText(untouched);
+  await expect(page.locator("#undoBtn")).toBeDisabled();
+  await left.tap();
   await expect(page.locator("#moveCount")).toContainText("1 move ");
-  await expect(page.locator("#moveCount")).not.toContainText("2 moves"); // no ghost click
+  await expect(right).toBeEnabled(); // same tile, no second selection
+  await page.locator("#undoBtn").tap();
+  await expect(page.locator("#moveCount")).toHaveText(untouched);
+  await right.tap();
+  await expect(page.locator("#plist li.got")).toHaveCount(1);
+  await expect(page.locator("#moveCount")).toContainText("1 move "); // no ghost move
   await shot("route");
   await noSideways(page);
 });
@@ -98,6 +113,7 @@ test("portrait: board on top, satchel strip below, nothing shifts on the first m
 
   const c = (await board.locator('[data-cell="5"]').boundingBox())!;
   await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
+  await page.getByRole("button", { name: "Turn right", exact: true }).tap();
   await expect(page.locator("#moveCount")).toContainText("1 move ");
 
   const after = await box("#board");
@@ -267,6 +283,7 @@ test("landscape: board fits the height, side by side, no clipping, arrows >= min
 
   const c = (await page.locator('#board [data-cell="6"]').boundingBox())!;
   await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
+  await page.getByRole("button", { name: "Turn right", exact: true }).tap();
   await expect(page.locator("#moveCount")).toContainText("1 move ");
   const after = await box("#board");
   for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(after[k] - before[k]), `board ${k} moved`).toBeLessThanOrEqual(2);
@@ -302,10 +319,12 @@ test("route 1 played to the end: idle ambient animation has no long frames", asy
   // Play the two rotations with touch, waiting for the first walk to finish before the second.
   const t = await cellCentre(page, 5);
   await page.touchscreen.tap(t.x, t.y);
+  await page.getByRole("button", { name: "Turn right", exact: true }).tap();
   await expect(page.locator("#moveCount")).toContainText("1 move ");
   await expect(page.locator("#plist li.got")).toHaveCount(1);
   const u = await cellCentre(page, 9);
   await page.touchscreen.tap(u.x, u.y);
+  await page.getByRole("button", { name: "Turn right", exact: true }).tap();
   await expect(page.locator("#moveCount")).toContainText("2 moves");
   await expect(page.locator("#plist li.got")).toHaveCount(2);
   // Let the ambient loop idle. Count AMBIENT frames, not our own: sample a firefly's transform on every rAF and count

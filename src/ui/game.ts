@@ -482,9 +482,11 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     board.render(anim);
   }
 
-  $("ccwBtn").addEventListener("click", () => {
-    if (G && G.sel >= 0) tryMove({ t: "r", i: G.sel, d: -1 });
-  });
+  for (const [id, d] of [["ccwBtn", -1], ["cwBtn", 1]] as const) {
+    $(id).addEventListener("click", () => {
+      if (G && G.sel >= 0) tryMove({ t: "r", i: G.sel, d });
+    });
+  }
   $("undoBtn").addEventListener("click", undo);
   $("restartBtn").addEventListener("click", restart);
   $("toRoutes").addEventListener("click", backToRoutes);

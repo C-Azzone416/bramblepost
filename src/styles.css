@@ -95,6 +95,13 @@ kbd{font-family:var(--ui);font-weight:600;font-size:12px;background:var(--ink);c
 .banner.warn .dot{background:var(--postal)}
 .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .controls .spacer{flex:1}
+.controls #cwBtn,.touch-turn-label{display:none}
+.controls #cwBtn svg{transform:scaleX(-1)}
+.game[data-touch-controls] .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.game[data-touch-controls] .controls .btn{justify-content:center;min-height:44px;white-space:normal}
+.game[data-touch-controls] .controls #cwBtn{display:inline-flex}
+.game[data-touch-controls] .touch-turn-label{display:inline}
+.game[data-touch-controls] .mouse-turn-label{display:none}
 .toast{position:absolute;z-index:5;left:50%;bottom:16px;transform:translate(-50%,8px);background:rgba(42,43,31,.92);color:#fffaf0;font-family:var(--ui);font-weight:500;font-size:15px;padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 24px);text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 

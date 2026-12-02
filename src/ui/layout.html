@@ -17,7 +17,7 @@
       <div class="howto">
         <h3>Controls and scoring</h3>
         <ul>
-          <li><b>Tap a tile</b> to turn it a quarter turn clockwise. The Turn back button turns it the other way.</li>
+          <li><b>Touch:</b> Tap a tile to select it, then choose Turn left or Turn right. <b>Mouse:</b> Click to turn clockwise, or right-click to turn the other way.</li>
           <li><b>Swipe a row or column</b>, or tap the red arrows at the edges, to slide it one space. The end tile wraps around.</li>
           <li><b>Houses, the post office, trees, water and footbridges</b> never slide. Moving tiles step around them.</li>
           <li><b>Pip sets off the moment the next stop connects</b>, so plan the satchel order before your first move.</li>
@@ -49,7 +49,8 @@
           <div class="finish" id="done" hidden></div>
         </div>
         <div class="controls">
-          <button class="btn" id="ccwBtn" type="button" title="Turn the selected tile counterclockwise (Q)"><svg aria-hidden="true"><use href="#icoCcw"/></svg>Turn back</button>
+          <button class="btn" id="ccwBtn" type="button" title="Turn the selected tile counterclockwise (Q)"><svg aria-hidden="true"><use href="#icoCcw"/></svg><span class="mouse-turn-label">Turn back</span><span class="touch-turn-label">Turn left</span></button>
+          <button class="btn" id="cwBtn" type="button" title="Turn the selected tile clockwise (R)"><svg aria-hidden="true"><use href="#icoCcw"/></svg>Turn right</button>
           <button class="btn" id="undoBtn" type="button" title="Undo (Z), free"><svg aria-hidden="true"><use href="#icoUndo"/></svg>Undo</button>
           <button class="btn" id="restartBtn" type="button" title="Restart, free"><svg aria-hidden="true"><use href="#icoRestart"/></svg>Restart</button>
         </div>
@@ -65,7 +66,7 @@
       <div class="help panel">
         <h3>Controls</h3>
         <ul class="keys">
-          <li><b>Tap</b> a tile to turn it. <b>Turn back</b> turns it the other way.</li>
+          <li><b>Touch:</b> Tap a tile to select it, then choose Turn left or Turn right. <b>Mouse:</b> Click to turn clockwise, or right-click to turn the other way.</li>
           <li><b>Swipe</b> along a row or column, or tap a red arrow, to slide it.</li>
           <li><b>Keyboard:</b> arrows move, <kbd>R</kbd> turn, <kbd>Q</kbd> turn back, <kbd>Shift</kbd>+arrow slide, <kbd>Z</kbd> undo.</li>
           <li>Gold lanes show where Pip can already walk.</li>

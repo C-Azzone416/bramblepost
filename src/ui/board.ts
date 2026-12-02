@@ -524,7 +524,9 @@ export function createBoard(host: BoardHost) {
 
   /* ---------- input: pointer (tap, swipe), keyboard ---------- */
   const board = $("board") as unknown as SVGSVGElement;
-  let drag: { id: number; c: number; x: number; y: number; scale: number } | null = null;
+  const game = $("game");
+  if (window.matchMedia?.("(any-pointer: coarse)").matches) game.dataset.touchControls = "";
+  let drag: { id: number; c: number; x: number; y: number; scale: number; touch: boolean } | null = null;
 
   /**
    * A pointer in flat grid space. The tile layer's own CTM includes the tilt, so inverting it undoes the foreshortening:
@@ -615,7 +617,7 @@ export function createBoard(host: BoardHost) {
       return;
     }
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    drag = { id: e.pointerId, c, x: e.clientX, y: e.clientY, scale: pt[2] };
+    drag = { id: e.pointerId, c, x: e.clientX, y: e.clientY, scale: pt[2], touch: e.pointerType === "touch" };
     try {
       board.setPointerCapture(e.pointerId);
     } catch {
@@ -641,6 +643,7 @@ export function createBoard(host: BoardHost) {
     if (!host.G) return;
     host.G.sel = d.c;
     if (hit(d, e)) swipeTo(d, e);
+    else if (d.touch) game.dataset.touchControls = ""; // touch selects without spending tea
     else host.tryMove({ t: "r", i: d.c, d: 1 });
     ghostClickUntil = performance.now() + 600;
     endInput();

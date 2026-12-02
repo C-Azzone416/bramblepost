@@ -12,6 +12,7 @@ import { loadSave } from "../ui/save";
 import { MIN_TARGET_PX } from "../ui/board";
 import { reducedMotion } from "../ui/motion";
 import { LOOK, MAP_PALETTES, type MapPalette } from "./look";
+import { drawOrchardBlossom } from "../ui/spring-board-art";
 import { drawSpringAtlas, drawSpringFootbridges, drawSpringWaters } from "./spring-atlas";
 import { el, icon, seeded, starRow } from "../ui/svg";
 import { BRIDGES, LANES, MAP_H, MAP_W, NEIGHBOURHOODS, PONDS, SEASONS, STREAM, STREAM_RIPPLES, fogAt, postOfficeBounds, postOfficeSpriteOf, reservedSlots, sceneryOf, type Lane, type Season } from "./data";
@@ -654,8 +655,9 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
     const r = seeded(17);
     const g = el("g", { "aria-hidden": "true" }, svg);
     const sc = sceneryOf(hoodNow());
-    const p = MAP_PALETTES[hoodNow().season].tree;
-    for (const [x, y, s] of sc.trees) {
+    const season = hoodNow().season;
+    const p = MAP_PALETTES[season].tree;
+    for (const [index, [x, y, s]] of sc.trees.entries()) {
       if (sc.firs) {
         drawFir(g, x, y, s, p);
         continue;
@@ -669,8 +671,16 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       el("circle", { cx: -8, cy: -18, r: 23, fill: p.foliage[2] }, t);
       el("circle", { cx: 11, cy: -12, r: 18, fill: p.foliage[2] }, t);
       el("circle", { cx: -13, cy: -26, r: 9, fill: p.foliage[3], opacity: 0.85 }, t);
-      if (r() < 0.65) [[-15, -4], [9, -22], [17, 5]].forEach(([a, b], i) =>
-        el("circle", { cx: a, cy: b, r: hoodNow().season === "spring" ? 4.5 : 3.5, fill: p.accents[i % 2], class: "vtree-accent" }, t));
+      if (season === "spring") {
+        t.setAttribute("data-spring-border-tree", "");
+        if (index % 3 !== 1) {
+          const twig = el("g", { transform: `scale(${index % 2 ? -1 : 1} 1)` }, t);
+          el("path", { d: "M0 18Q2 6 11-1L17-10M10 1L18 0", fill: "none", stroke: p.trunk, "stroke-width": 3.6, "stroke-linecap": "round", "stroke-linejoin": "round" }, twig);
+          drawOrchardBlossom(twig, 18, -11, 1.54, 11);
+          drawOrchardBlossom(twig, 21, 0, 1.02, -15);
+        }
+      } else if (r() < 0.65) [[-15, -4], [9, -22], [17, 5]].forEach(([a, b], i) =>
+        el("circle", { cx: a, cy: b, r: 3.5, fill: p.accents[i % 2], class: "vtree-accent" }, t));
     }
     const { sunflowers, turnHints } = sc;
     for (const [x, y, k] of sunflowers ?? []) drawSunflower(g, x, y, k);

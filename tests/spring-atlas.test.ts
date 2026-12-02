@@ -47,6 +47,12 @@ it("has its own composition, drawn behind the unchanged postal road and lane mar
     expect(tree.querySelectorAll("[data-orchard-blossom] > path")).toHaveLength(2);
     expect(tree.querySelectorAll("[data-orchard-blossom] > circle")).toHaveLength(2);
   }
+  const borderTrees = svg.querySelectorAll("[data-spring-border-tree]");
+  expect(borderTrees.length).toBeGreaterThan(0);
+  const flowering = [...borderTrees].filter(tree => tree.querySelector("[data-orchard-blossom]"));
+  expect(flowering.length).toBeGreaterThan(0);
+  expect(flowering.length).toBeLessThan(borderTrees.length);
+  expect(svg.querySelector("[data-spring-border-tree] .vtree-accent")).toBeNull();
   const encoded = atlas.outerHTML;
   app.map.select("primrose");
   expect(svg.querySelector("[data-atlas='thaw']")!.outerHTML).toBe(encoded);

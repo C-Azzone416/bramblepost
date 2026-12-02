@@ -57,7 +57,7 @@ export const MAP_PALETTES: Record<Season, MapPalette> = {
     tree: { shadow: "#4f7a35", trunk: "#7a4d2a", foliage: ["#5f8d3e", "#6fa24b", "#8fc263", "#b5dc84"], accents: ["#fff4e0", "#f6b9c4"], snow: null },
   },
   summer: {
-    meadow: ["#e9e08e", "#c8cf6a", "#a7b452"], patches: ["#f1e6a3", "#b8bf59"], grass: "#879f43",
+    meadow: ["#e0c78c", "#cdb578", "#ac955e"], patches: ["#f1e6a3", "#b8bf59"], grass: "#879f43",
     specks: ["#fffaf0", "#d95a4f", "#f5ca45"], speckShape: "flower",
     tree: { shadow: "#6e792c", trunk: "#8a5a33", foliage: ["#627f32", "#78953d", "#9daf50", "#c2ca68"], accents: ["#f5ca45", "#fff1b0"], snow: null },
   },

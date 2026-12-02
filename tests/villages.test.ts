@@ -339,10 +339,10 @@ describe("Hollowmere's map from the picked mockup (#127)", () => {
     $("mapEnter").click();
     await vi.waitFor(() => expect(app.map.village).toBe("hollowmere"));
     const mere = document.querySelector("#villageSvg .vmere")!;
-    expect(mere.querySelectorAll("ellipse")).toHaveLength(3 + sceneryOf(hollowmere).mere!.lilies.length);
-    expect(mere.querySelector('ellipse[fill="url(#vMere)"]')).not.toBeNull();
-    expect(document.querySelectorAll('#villageSvg path[d^="M0 0 A22 22"]')).toHaveLength(2);
-    expect(document.querySelectorAll('#villageSvg circle[fill="#6b4423"]')).toHaveLength(sceneryOf(hollowmere).sunflowers!.length);
+    expect(mere.querySelectorAll("[data-lily-pad]")).toHaveLength(sceneryOf(hollowmere).mere!.lilies.length);
+    expect(mere.querySelector("ellipse[data-mere-water]")).not.toBeNull();
+    expect(document.querySelectorAll('#villageSvg [data-summer-turn-hint]')).toHaveLength(2);
+    expect(document.querySelectorAll('#villageSvg :not([data-atlas]) > [data-sunflower-stem]:not([data-atlas] *)')).toHaveLength(sceneryOf(hollowmere).sunflowers!.length);
   });
 
   it("keeps the mere clear of the lanes, and every prop off them with its base on the ground", () => {

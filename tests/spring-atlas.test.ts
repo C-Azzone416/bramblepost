@@ -64,8 +64,8 @@ it("keeps the new thaw art out of the other villages", async () => {
   root.querySelector<HTMLButtonElement>("#mapEnter")!.click();
   for (let i = 0; i < 40 && app.map.village !== "hollowmere"; i++) await new Promise(r => setTimeout(r, 10));
   expect(app.map.village).toBe("hollowmere");
-  expect(svg.querySelector("[data-atlas], [data-water]")).toBeNull();
-  expect(root.querySelector("#mapWheel [data-wheel-motif]")).toBeNull();
+  expect(svg.querySelector("[data-atlas=thaw], [data-water=spring-thaw]")).toBeNull();
+  expect(root.querySelector("#mapWheel [data-wheel-motif=spring-sprout]")).toBeNull();
   expect(svg.querySelector(".vmeadow-details")).not.toBeNull();
   app.dispose();
 });

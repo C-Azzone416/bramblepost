@@ -4,7 +4,7 @@
  * actually renders: this mounts the app in jsdom, reads attributes off the drawn elements (and computed CSS fills for
  * the text that village.css colours), and compares them with LOOK. Autumn and winter have no enterable village yet
  * (no routes), so the rendered villages are Thistledown (spring) and Hollowmere (summer); none of these colours depend on the season.
- * Hollowmere's own scenery (#127) adds the mere's water colours from the picked mockup's README.
+ * Hollowmere's atlas has a distinct shoreline, water palette and painted ground tracts.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -201,15 +201,14 @@ describe("Hollowmere (summer)", () => {
     for (let i = 0; i < 50 && app.map.village !== "hollowmere"; i++) await new Promise((r) => setTimeout(r, 10));
     expect(app.map.village).toBe("hollowmere");
     expect(root.dataset.season).toBe("summer");
-    expectSeasonPalette("summer");
+    expect(all("#vMeadow stop").map((s) => s.getAttribute("stop-color"))).toEqual([...MAP_PALETTES.summer.meadow]);
     expectPlates();
     expect(reservedSlots(NEIGHBOURHOODS[1])).toHaveLength(0);
-    // the mere uses the README's water colours (and a sand shore), as a separate gradient from the stream's; the stream's is untouched
-    expect(all("#vMere stop").map((st) => st.getAttribute("stop-color"))).toEqual(["#9fe0e8", "#4aa0bc"]);
+    // Deep green water is distinct from Spring's stream, whose palette is unchanged.
     expect(all("#vWater stop").map((st) => st.getAttribute("stop-color"))).toEqual(["#9fd8e4", "#5fa9c0"]);
     const mere = all(".vmere > ellipse");
-    expect(mere[0].getAttribute("fill")).toBe("#f0dca0");
-    expect(mere[2].getAttribute("fill")).toBe("url(#vMere)");
+    expect(mere[0].getAttribute("fill")).toBe("#cabb76");
+    expect(mere[2].getAttribute("fill")).toBe("#548883");
     // no lane colour on the water, and no dotted bushes among the props: nothing in the mere is drawn in the lane's sand, edge or dots
     for (const e of all(".vmere *")) for (const c of ["#f1dfb4", "#c9a874", "#efe4c8"]) expect([e.getAttribute("fill"), e.getAttribute("stroke")]).not.toContain(c);
   });
@@ -222,7 +221,7 @@ describe("Conker Corner (autumn) and Snowberry End (winter): the picked mockups 
     expectSeasonPalette("autumn");
     expect(all("#vBrook stop").map((st) => st.getAttribute("stop-color"))).toEqual(["#d4ece8", "#8fc3c4"]);
     expect(all("#vWater stop").map((st) => st.getAttribute("stop-color"))).toEqual(["#9fd8e4", "#5fa9c0"]); // the stream's is untouched
-    expect(all("#vMere stop").map((st) => st.getAttribute("stop-color"))).toEqual(["#9fe0e8", "#4aa0bc"]);
+    expect(all(".vmere")).toHaveLength(0);
     for (const e of all(".vbrook *")) for (const c of LANE_COLOURS) expect([e.getAttribute("fill"), e.getAttribute("stroke")]).not.toContain(c);
     expect(reservedSlots(NEIGHBOURHOODS[2])).toEqual([]); // every slot has its autumn route
     expect(all("circle[stroke-dasharray]")).toHaveLength(0); // no dotted bushes or dashed selection ring

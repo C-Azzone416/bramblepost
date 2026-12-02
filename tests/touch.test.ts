@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The board's one input path: Pointer Events for taps and swipes (what a finger sends), and the Turn back button. */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { ROUTES } from "../src/levels";
+import { ROUTES, type Route } from "../src/levels";
 import { MB, MX, MY, T, TILT, projY } from "../src/ui/draw";
 import { MIN_TARGET_PX, OVERFLOW_PX, hitExtent } from "../src/ui/board";
 import type { GameApi } from "../src/ui/game";
@@ -22,6 +22,16 @@ if (typeof (globalThis as { PointerEvent?: unknown }).PointerEvent === "undefine
   (window as unknown as { PointerEvent: unknown }).PointerEvent = PointerEventPoly;
 }
 
+// A representative board with turnable lanes in both axes and on both far and near rows.
+// Keep these input-geometry checks independent of the campaign tutorial’s deliberately sparse board.
+const gestureFixture: Route = {
+  ...ROUTES[0],
+  grid: ["NW NW NW EW NS", "NS P SW EW NE", "NES NSW T NW NE", "ES EW NE A EW", "B * NW ESW NW"],
+  solution: {
+    order: [0, 1],
+    moves: [{ t: "r", i: 16, d: 1 }, { t: "row", y: 3, d: -1 }],
+  },
+};
 let bp: GameApi;
 let board: SVGSVGElement;
 type Mat = { a: number; d: number; e: number; f: number };
@@ -43,7 +53,7 @@ beforeAll(() => {
   window.scrollTo = () => {};
   const root = document.createElement("div");
   document.body.appendChild(root);
-  bp = mountApp(root, ROUTES);
+  bp = mountApp(root, [gestureFixture, ...ROUTES.slice(1)]);
   board = document.getElementById("board") as unknown as SVGSVGElement;
   // jsdom has no SVG geometry: the root svg and the #boardTilt group get distinct matrices, as in a browser.
   (SVGElement.prototype as unknown as { getScreenCTM: (this: Element) => unknown }).getScreenCTM = function (this: Element) {

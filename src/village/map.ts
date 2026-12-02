@@ -1,4 +1,3 @@
-import { ACTIVE_ENDING, springEndingRoute } from "../content/active";
 /**
  * The village map: Thistledown between routes. Finished lanes carry a stamp with their best stars,
  * the next lane is open, and later seasons wait under fog. Choosing a lane starts its route.
@@ -13,10 +12,13 @@ import { loadSave } from "../ui/save";
 import { MIN_TARGET_PX } from "../ui/board";
 import { reducedMotion } from "../ui/motion";
 import { LOOK, MAP_PALETTES, type MapPalette } from "./look";
+import { drawOrchardBlossom } from "../ui/spring-board-art";
+import { drawSpringAtlas, drawSpringFootbridges, drawSpringWaters } from "./spring-atlas";
+import { drawSummerAtlas, drawSummerCanopy, drawSummerMere, drawSummerSunflower } from "./summer-atlas";
 import { el, icon, seeded, starRow } from "../ui/svg";
 import { BRIDGES, LANES, MAP_H, MAP_W, NEIGHBOURHOODS, PONDS, SEASONS, STREAM, STREAM_RIPPLES, fogAt, postOfficeBounds, postOfficeSpriteOf, reservedSlots, sceneryOf, type Lane, type Season } from "./data";
-import { allLanes, newStamps, villageProgress, type LaneProgress, type NeighbourhoodProgress, type VillageProgress } from "./progress";
-import { endingSeen } from "../door/endingSave";
+import { allLanes, newStamps, type LaneProgress, type NeighbourhoodProgress, type VillageProgress } from "./progress";
+import { campaignProgress, villageEndingRead } from "./campaign";
 import { PIP_SIZE, RING_HALO_W, RING_R, calloutShape, layoutMarkers } from "./pip";
 import { loadVillage, markStamped } from "./save";
 import { loadCurrent, saveCurrent } from "./current";
@@ -74,7 +76,7 @@ const MARKUP = `
       <div><small id="mapSeason">Spring</small><h1 id="mapTitle" tabindex="-1">Thistledown</h1></div>
     </div>
     <div class="vcount">
-      <span title="Stamps">${icon("icoCheckHud", "0 0 28 28")}<b id="mapStamps">0</b><i id="mapStampsOf">/ 5 stamps</i></span>
+      <span title="Stamps">${icon("icoCheckHud", "0 0 28 28")}<b id="mapStamps">0</b><i id="mapStampsOf">/ 0 stamps</i></span>
       <span title="Stars">${icon("rbStarRim", "0 0 48 48")}<b id="mapStars">0</b><i id="mapStarsOf">/ 0 stars</i></span>
     </div>
     <button class="btn ghost" id="mapBack" type="button" hidden></button>
@@ -100,7 +102,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
   const view = q("mapView");
   const svg = q<SVGSVGElement>("villageSvg");
   const index = new Map(routes.map((r, i) => [r.id, i]));
-  let progress = villageProgress({});
+  let progress = campaignProgress({});
   let selected: string | null = null;
   let fresh: string[] = [];
   /** Spring completion also controls the existing path-complete styling. */
@@ -120,11 +122,10 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
   const hoodDone = (i: number) => !!progress.hoods[i]?.lanes.length && progress.hoods[i].lanes.every((l) => l.state === "done");
   const complete = (i: number) => {
     const last = progress.hoods[i]?.lanes.at(-1)?.id;
-    const ending = ACTIVE_ENDING.find((scene) => scene.route === last);
-    return hoodDone(i) && (!ending || endingSeen(undefined, ending.route === springEndingRoute() ? undefined : ending.route));
+    return last !== undefined && hoodDone(i) && villageEndingRead(last);
   };
   const canEnter = (i: number) =>
-    i === 0 || (i > 0 && i < NEIGHBOURHOODS.length && (!!opts.openAll || complete(i - 1)));
+    progress.hoods[i] !== undefined && (!!opts.openAll || progress.hoods[i].state !== "locked");
 
   q("mapHowTo").addEventListener("click", () => opts.onRouteList());
   if (opts.onAlbum) {
@@ -145,7 +146,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
 
   /* ---------- reading progress ---------- */
   function refresh() {
-    progress = villageProgress(loadSave().best);
+    progress = campaignProgress(loadSave().best);
     finished = complete(0);
     const saved = loadCurrent().id;
     current = canEnter(NEIGHBOURHOODS.findIndex((n) => n.id === saved)) ? saved : NEIGHBOURHOODS[0].id;
@@ -216,6 +217,15 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
         w,
       );
     });
+    if (now === "spring") {
+      // A sprout silhouette marks the first regional plate without changing the other wedges.
+      const sprout = el("g", { "data-wheel-motif": "spring-sprout", "aria-hidden": "true", transform: "translate(15 -16)" }, w);
+      el("path", { d: "M0 6Q2-1 1-6M1-1Q-7-1-7-7Q-1-7 1-1M2 0Q4-8 10-8Q9-2 2 0", fill: "none", stroke: "#153f38", "stroke-width": 2.8, "stroke-linecap": "round", "stroke-linejoin": "round" }, sprout);
+    } else if (now === "summer") {
+      const reeds = el("g", { "data-wheel-motif": "summer-reed-sun", "aria-hidden": "true", transform: "translate(15 16)" }, w);
+      el("circle", { cx: 6, cy: -5, r: 4.5, fill: "#f5ce7a", stroke: "#633e29", "stroke-width": 1.7 }, reeds);
+      el("path", { d: "M-6 7Q-7 2-9-2M-2 7Q-2 0-3-6M2 7Q3 3 7 1M-10 8H9", fill: "none", stroke: "#3e402a", "stroke-width": 2.3, "stroke-linecap": "round" }, reeds);
+    }
     el("circle", { r: 9, fill: LOOK.nodeRim }, w);
   }
 
@@ -228,7 +238,6 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       `<linearGradient id="vMeadow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${palette.meadow[0]}"/><stop offset=".55" stop-color="${palette.meadow[1]}"/><stop offset="1" stop-color="${palette.meadow[2]}"/></linearGradient>` +
       '<radialGradient id="vSun" cx="200" cy="80" r="900" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--sun-core);stop-opacity:var(--sun-a)"/><stop offset=".5" style="stop-color:var(--sun-edge);stop-opacity:.16"/><stop offset="1" style="stop-color:var(--sun-edge);stop-opacity:0"/></radialGradient>' +
       '<linearGradient id="vWater" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fd8e4"/><stop offset="1" stop-color="#5fa9c0"/></linearGradient>' +
-      '<linearGradient id="vMere" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fe0e8"/><stop offset="1" stop-color="#4aa0bc"/></linearGradient>' +
       '<linearGradient id="vBrook" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d4ece8"/><stop offset="1" stop-color="#8fc3c4"/></linearGradient>' +
       '<linearGradient id="vLake" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d8eef6"/><stop offset="1" stop-color="#9ec8dc"/></linearGradient>' +
       '<radialGradient id="vFog" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fbf6ea" stop-opacity=".96"/><stop offset="1" stop-color="#fbf6ea" stop-opacity="0"/></radialGradient>' +
@@ -237,14 +246,20 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       '<filter id="vDrop" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="3" stdDeviation="3" style="flood-color:var(--shadow);flood-opacity:var(--shadow-a)"/></filter>';
 
     el("rect", { width: MAP_W, height: MAP_H, fill: "url(#vMeadow)", class: "vmeadow-base" }, svg);
-    drawMeadow(palette);
+    const season = hoodNow().season;
+    if (season === "spring") drawSpringAtlas(svg, palette);
+    else if (season === "summer") drawSummerAtlas(svg);
+    else drawMeadow(palette);
     el("rect", { width: MAP_W, height: MAP_H, style: "fill:var(--tint);opacity:var(--tint-a)", "pointer-events": "none" }, svg); // the season's sky tint (none in spring)
+    if (hoodNow().season === "spring") drawSpringWaters(svg);
     if (sceneryOf(hoodNow()).water) drawWater();
-    if (sceneryOf(hoodNow()).mere) drawMere();
+    const mere = sceneryOf(hoodNow()).mere;
+    if (season === "summer" && mere) drawSummerMere(svg, mere);
     if (sceneryOf(hoodNow()).brook) drawBrook();
     if (sceneryOf(hoodNow()).lake) drawLake();
 
     drawLanes();
+    if (hoodNow().season === "spring") drawSpringFootbridges(svg);
     if (sceneryOf(hoodNow()).water) for (const b of BRIDGES) drawBridge(b.x, b.y, b.angle);
     drawTrees();
     drawBuildings();
@@ -284,32 +299,6 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
     }
   }
 
-  /**
-   * Hollowmere's mere (the picked mockup): a round pond with a sandy shore, ripples, lily pads, reeds, a jetty and a red boat.
-   * Water reads as water, never as a road: a sand bank round it, soft ripples, no lane colours. Every prop has its base on the
-   * ground (reeds on the shore, the jetty's landward end on the sand) or sits on the water (pads, boat).
-   */
-  function drawMere() {
-    const m = sceneryOf(hoodNow()).mere!;
-    const g = el("g", { class: "vmere", "aria-hidden": "true" }, svg);
-    el("ellipse", { ...m.shore, fill: "#f0dca0" }, g);
-    el("ellipse", { ...m.deep, fill: "#5f9fb4", opacity: 0.5 }, g);
-    el("ellipse", { ...m.water, fill: "url(#vMere)" }, g);
-    for (const [x, y, w] of m.ripples) el("path", { d: `M${x} ${y} q${w / 2} -8 ${w} 0 t${w} 0`, stroke: "#e6f7fa", "stroke-width": 3, fill: "none", opacity: 0.8 }, g);
-    for (const [x, y] of m.lilies) {
-      el("ellipse", { cx: x, cy: y, rx: 13, ry: 8, fill: "#5f9a48" }, g);
-      el("path", { d: `M${x} ${y} l12 -3`, stroke: "#4f9fb8", "stroke-width": 2 }, g);
-    }
-    el("circle", { cx: m.lilyFlower[0], cy: m.lilyFlower[1], r: 4, fill: "#f6b9c4" }, g);
-    const j = el("g", { filter: "url(#vDrop)" }, g);
-    el("rect", { x: m.jetty.x, y: m.jetty.y, width: m.jetty.w, height: m.jetty.h, rx: 3, fill: "#a8723f" }, j);
-    el("path", { d: [16, 32, 48, 64].map((dy) => `M${m.jetty.x} ${m.jetty.y + 12 + dy - 16} h${m.jetty.w}`).join(" "), stroke: "#8a5a33", "stroke-width": 2 }, j);
-    const boat = el("g", { transform: `translate(${m.boat[0]} ${m.boat[1]})` }, g);
-    el("path", { d: "M-22 0 q22 14 44 0 l-6 -6 h-32z", fill: "#c4452e" }, boat);
-    el("path", { d: "M0 -6 v-22 l14 16z", fill: "#fffaf0" }, boat);
-    for (const [x, y, k] of m.reeds) drawReed(g, x, y, k, false);
-  }
-
   /** A clump of reeds with two brown heads, base at (x, y); frosted ones carry snow on their heads and a snow drift at the foot. */
   function drawReed(g: SVGGElement, x: number, y: number, k: number, frost: boolean) {
     const r = el("g", { transform: `translate(${x} ${y}) scale(${k})` }, g);
@@ -320,20 +309,16 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
     if (frost) el("path", { d: "M-2.5 -42 h5 v3 h-5z M-16.5 -36 h5 v3 h-5z", fill: "#fffaf0" }, r);
   }
 
-  /** A sunflower: a stem and two leaves, ten petals and a brown heart, base at (x, y). */
-  function drawSunflower(g: SVGGElement, x: number, y: number, k: number) {
-    const f = el("g", { transform: `translate(${x} ${y}) scale(${k})` }, g);
-    el("path", { d: "M0 0 C1 -12 -1 -24 0 -36", stroke: "#5f8a3a", "stroke-width": 3, fill: "none" }, f);
-    el("path", { d: "M0 -16 q-10 -6 -12 2 q8 2 12 -2z M0 -22 q10 -6 12 2 q-8 2 -12 -2z", fill: "#6f9c48" }, f);
-    for (let i = 0; i < 10; i++) el("ellipse", { cx: 0, cy: -46, rx: 3.6, ry: 7.5, fill: i % 2 ? "#f4c02c" : "#f7d04a", transform: `rotate(${i * 36} 0 -38)` }, f);
-    el("circle", { cx: 0, cy: -38, r: 6, fill: "#6b4423" }, f);
-  }
-
   /** A small dashed arrow that curves down and right: the hint where a turning sunflower matters. */
   function drawTurnHint(g: SVGGElement, x: number, y: number) {
-    const h = el("g", { transform: `translate(${x} ${y})`, opacity: 0.9 }, g);
-    el("path", { d: "M0 0 A22 22 0 0 1 22 22", stroke: "#fffaf0", "stroke-width": 3.5, fill: "none", "stroke-linecap": "round", "stroke-dasharray": "5 5" }, h);
-    el("path", { d: "M15 17 L22 25 L29 17", stroke: "#fffaf0", "stroke-width": 3.5, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, h);
+    const h = el("g", { "data-summer-turn-hint": "", transform: `translate(${x} ${y})`, "aria-hidden": "true", "pointer-events": "none" }, g);
+    const arc = "M0 0 A22 22 0 0 1 22 22";
+    const head = "M15 17 L22 25 L29 17";
+    for (const [stroke, width] of [["#4c4932", 6.5], ["#fffaf0", 3.5]] as const) {
+      const line = { stroke, "stroke-width": width, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" };
+      el("path", { d: arc, ...line, "stroke-dasharray": "5 5" }, h);
+      el("path", { d: head, ...line }, h);
+    }
   }
 
   /** A smooth curve through `pts` (quadratic segments between their midpoints); closed for a lake's outline. */
@@ -647,10 +632,15 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
     const r = seeded(17);
     const g = el("g", { "aria-hidden": "true" }, svg);
     const sc = sceneryOf(hoodNow());
-    const p = MAP_PALETTES[hoodNow().season].tree;
-    for (const [x, y, s] of sc.trees) {
+    const season = hoodNow().season;
+    const p = MAP_PALETTES[season].tree;
+    for (const [index, [x, y, s]] of sc.trees.entries()) {
       if (sc.firs) {
         drawFir(g, x, y, s, p);
+        continue;
+      }
+      if (season === "summer") {
+        drawSummerCanopy(g, x, y, s, index);
         continue;
       }
       const t = el("g", { transform: `translate(${x} ${y}) scale(${s})`, class: "vtree" }, g);
@@ -662,11 +652,19 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       el("circle", { cx: -8, cy: -18, r: 23, fill: p.foliage[2] }, t);
       el("circle", { cx: 11, cy: -12, r: 18, fill: p.foliage[2] }, t);
       el("circle", { cx: -13, cy: -26, r: 9, fill: p.foliage[3], opacity: 0.85 }, t);
-      if (r() < 0.65) [[-15, -4], [9, -22], [17, 5]].forEach(([a, b], i) =>
-        el("circle", { cx: a, cy: b, r: hoodNow().season === "spring" ? 4.5 : 3.5, fill: p.accents[i % 2], class: "vtree-accent" }, t));
+      if (season === "spring") {
+        t.setAttribute("data-spring-border-tree", "");
+        if (index % 3 !== 1) {
+          const twig = el("g", { transform: `scale(${index % 2 ? -1 : 1} 1)` }, t);
+          el("path", { d: "M0 18Q2 6 11-1L17-10M10 1L18 0", fill: "none", stroke: p.trunk, "stroke-width": 3.6, "stroke-linecap": "round", "stroke-linejoin": "round" }, twig);
+          drawOrchardBlossom(twig, 18, -11, 1.54, 11);
+          drawOrchardBlossom(twig, 21, 0, 1.02, -15);
+        }
+      } else if (r() < 0.65) [[-15, -4], [9, -22], [17, 5]].forEach(([a, b], i) =>
+        el("circle", { cx: a, cy: b, r: 3.5, fill: p.accents[i % 2], class: "vtree-accent" }, t));
     }
     const { sunflowers, turnHints } = sc;
-    for (const [x, y, k] of sunflowers ?? []) drawSunflower(g, x, y, k);
+    for (const [i, [x, y, k]] of (sunflowers ?? []).entries()) drawSummerSunflower(g, x, y, k, i);
     for (const [x, y] of turnHints ?? []) drawTurnHint(g, x, y);
     for (const [x, y, k] of sc.reeds ?? []) drawReed(g, x, y, k, !!sc.lake);
     for (const [x, y, k] of sc.bushes ?? []) drawBush(g, x, y, k, !!sc.firs);
@@ -945,6 +943,9 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
     for (const h of shown) {
       const li = document.createElement("li");
       li.className = `vseason ${h.season} ${h.state}`;
+      // A Playtest jump may legally show Hollowmere before scratch stamps exist. Add the art, not an unlock.
+      if (h.season === "summer" && (h.state === "open" || hoodNow().season === "summer"))
+        li.classList.add("summer-illustrated");
       const note =
         h.state === "open" ? `${h.stamps} of ${h.lanes.length} stamped` : h.state === "soon" ? "Routes coming soon" : `Opens in ${SEASON_LABEL[h.season].toLowerCase()}`;
       li.innerHTML = `<small>${SEASON_LABEL[h.season]}</small><b>${h.name}</b><span>${note}</span>`;
@@ -976,7 +977,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       best = `<div class="vbest"><span>Not delivered yet · par ${L.par}</span></div>`;
       act = `<button class="btn red" type="button" id="mapStart">Start route</button>`;
     } else {
-      const prev = l.n > 1 ? l.hood.lanes[l.n - 2] : undefined;
+      const prev = l.hood.lanes.slice(0, l.n - 1).find((lane) => lane.state !== "done");
       const why =
         l.hood.state !== "open"
           ? `This lane opens in ${SEASON_LABEL[l.hood.season].toLowerCase()}.`
@@ -1074,7 +1075,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
     }
     if (token !== run || view.hidden) return; // the player left the map, reset or went back meanwhile
     entering = false;
-    progress = villageProgress(loadSave().best);
+    progress = campaignProgress(loadSave().best);
     if (!canEnter(i)) {
       paint(); // the unlock is gone: show the map as it now stands
       return;

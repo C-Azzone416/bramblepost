@@ -40,8 +40,8 @@ export function screenXY(P: Board, i: number): [number, number] {
   return [x, projY(y)];
 }
 
-export function drawPath(g: Element, e: Edges, lit: boolean): void {
-  const outer = lit ? "#d99a2b" : "#b78a53";
+export function drawPath(g: Element, e: Edges, lit: boolean, summer = false): void {
+  const outer = summer ? (lit ? "#4c3113" : "#45301d") : (lit ? "#d99a2b" : "#b78a53");
   const inner = lit ? "#ffe6a0" : "#efd29c";
   for (const [w, col] of [
     [40, outer],
@@ -162,12 +162,13 @@ export function drawIce(parent: Element, P: Board, i: number, rnd: () => number,
   }
 }
 
-export function drawBridge(g: Element, e: Edges, lit: boolean): void {
+export function drawBridge(g: Element, e: Edges, lit: boolean, wood?: "weathered" | "dusk"): void {
+  const planks = wood === "weathered" ? ["#dac18c", "#b9a27b"] : wood === "dusk" ? ["#b48963", "#a57b57"] : ["#c79563", "#b88454"];
   const vert = e & 1 || e & 4;
   const inner = el("g", { transform: vert ? "" : "rotate(90)" }, g);
   el("rect", { x: -22, y: -50, width: 44, height: 100, fill: lit ? "#d99a2b" : "#7a4d2a" }, inner);
   for (let k = 0; k < 7; k++) {
-    el("rect", { x: -20, y: -48 + k * 14, width: 40, height: 11, rx: 2, fill: lit ? "#ffe6a0" : k % 2 ? "#b88454" : "#c79563" }, inner);
+    el("rect", { x: -20, y: -48 + k * 14, width: 40, height: 11, rx: 2, fill: lit ? "#ffe6a0" : planks[k % 2] }, inner);
   }
   el("rect", { x: -27, y: -46, width: 6, height: 92, rx: 3, fill: "#5c3a1f" }, inner);
   el("rect", { x: 21, y: -46, width: 6, height: 92, rx: 3, fill: "#5c3a1f" }, inner);

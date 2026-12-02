@@ -1,6 +1,6 @@
 /**
- * The preview tools' scratch save (#120). Dev preview only: src/main.ts loads this folder only when
- * `import.meta.env.DEV` is true and the story pack is not active, so none of it reaches a production build.
+ * The preview tools' scratch save (#120). Loaded by local non-story dev and the explicit standard-only
+ * private-playtest build, never by ordinary release builds.
  *
  * Jumps never touch the real save. They play on a scratch save held as ONE value (a JSON object of the save's
  * keys) under SNAPSHOT_KEY in the same browser storage, so it is built whole in memory and written with a single

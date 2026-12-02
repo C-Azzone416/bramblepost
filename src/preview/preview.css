@@ -1,4 +1,4 @@
-/* Preview tools (#120). Dev previews only; never in a production build. Tokens from src/styles.css. */
+/* Preview tools (#120). Local dev and private playtest only. Tokens from src/styles.css. */
 .pv {
   position: fixed;
   left: calc(10px + env(safe-area-inset-left));
@@ -131,4 +131,21 @@
 }
 .pvFoot {
   margin-top: 12px;
+}
+
+.pvHosted .pvToggle,
+.pvHosted .pvClose,
+.pvHosted .pvBtn,
+.pvHosted select {
+  min-height: 44px;
+}
+.pvHosted .pvClose {
+  min-width: 44px;
+}
+.pvHosted .pvPanel {
+  max-height: calc(100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+.pvHosted select {
+  font-size: 16px;
 }

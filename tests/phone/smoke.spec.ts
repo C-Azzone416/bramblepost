@@ -1,5 +1,5 @@
 /**
- * Phone smoke test (npm run phone-pass): map -> route 1 -> one tap and one swipe, no sideways scroll.
+ * Phone smoke test (npm run phone-pass): map -> opening routes -> select, turn and swipe, no sideways scroll.
  * Taps are real touch taps; the swipe is a touch-typed pointer sequence (WebKit has no CDP touch drag).
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -19,7 +19,12 @@ const startFromTitle = async (page: Page) => {
   await page.locator("#letterView").waitFor({ state: "detached" });
 };
 
-test("map, route 1, one tap and one swipe", async ({ page }, info) => {
+const cellCentre = async (page: Page, i: number) => {
+  const b = (await page.locator(`#board [data-cell="${i}"]`).boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+
+test("map, route 1, free selection and both turn buttons", async ({ page }, info) => {
   const shot = (n: string) => process.env.CI ? Promise.resolve() : page.screenshot({ path: `test-results/phone-pass/${info.project.name}-${n}.png` });
   await startFromTitle(page);
   await page.locator("#villageSvg").waitFor();
@@ -29,24 +34,47 @@ test("map, route 1, one tap and one swipe", async ({ page }, info) => {
   await page.locator(".vchip").first().tap();
   await page.locator("#mapStart").tap();
   const board = page.locator("#board");
-  await board.locator("[data-cell]").first().waitFor();
+  await expect(board.locator("[data-cell]")).toHaveCount(16);
   await board.scrollIntoViewIfNeeded();
-  await noSideways(page);
-
-  const centre = async (i: number) => {
-    const b = (await board.locator(`[data-cell="${i}"]`).boundingBox())!;
-    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-  };
-  const moves = page.locator("#moveCount");
-
-  // Tap: turn tile 16 (the par solution's first move).
-  const t = await centre(16);
+  const t = await cellCentre(page, 5);
+  const left = page.getByRole("button", { name: "Turn left", exact: true });
+  const right = page.getByRole("button", { name: "Turn right", exact: true });
+  for (const turn of [left, right]) {
+    await expect(turn).toBeDisabled();
+    expect((await turn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  const untouched = await page.locator("#moveCount").innerText();
   await page.touchscreen.tap(t.x, t.y);
-  await expect(moves).toContainText("1 move ");
-  await expect(moves).not.toContainText("2 moves"); // a ghost click must not add a second move
+  await expect(page.locator("#moveCount")).toHaveText(untouched);
+  await expect(page.locator("#undoBtn")).toBeDisabled();
+  await left.tap();
+  await expect(page.locator("#moveCount")).toContainText("1 move ");
+  await expect(right).toBeEnabled(); // same tile, no second selection
+  await page.locator("#undoBtn").tap();
+  await expect(page.locator("#moveCount")).toHaveText(untouched);
+  await right.tap();
+  await expect(page.locator("#plist li.got")).toHaveCount(1);
+  await expect(page.locator("#moveCount")).toContainText("1 move "); // no ghost move
+  await shot("route");
+  await noSideways(page);
+});
 
-  // Swipe: slide row 3 left, starting on tile 17.
-  const s = await centre(17);
+const startRoute2 = async (page: Page) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("bramblepost-playtest-v1", JSON.stringify({ best: { primrose: { stars: 3, moves: 2 } } }));
+  });
+  await page.goto("/");
+  await page.locator("#titleContinue").tap();
+  await page.locator('.vchip[data-lane="millpond"]').tap();
+  await page.locator("#mapStart").tap();
+};
+
+test("route 2, one touch swipe", async ({ page }) => {
+  await startRoute2(page);
+  const board = page.locator("#board");
+  await expect(board.locator("[data-cell]")).toHaveCount(16);
+  await board.scrollIntoViewIfNeeded();
+  const s = await cellCentre(page, 6);
   await page.evaluate(async ({ x, y }: { x: number; y: number }) => {
     const fire = (type: string, cx: number) =>
       (document.elementFromPoint(cx, y) ?? document.body).dispatchEvent(
@@ -59,8 +87,8 @@ test("map, route 1, one tap and one swipe", async ({ page }, info) => {
     }
     fire("pointerup", x - 80);
   }, s);
-  await expect(moves).toContainText("2 moves");
-  await shot("route");
+  await expect(page.locator("#moveCount")).toContainText("1 move ");
+  await expect(page.locator("#plist li.got")).toHaveCount(1);
   await noSideways(page);
 });
 
@@ -83,8 +111,9 @@ test("portrait: board on top, satchel strip below, nothing shifts on the first m
   expect(satchelBefore.y, "satchel is below the board").toBeGreaterThanOrEqual(before.y + before.height - 1);
   await noSideways(page);
 
-  const c = (await board.locator('[data-cell="16"]').boundingBox())!;
+  const c = (await board.locator('[data-cell="5"]').boundingBox())!;
   await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
+  await page.getByRole("button", { name: "Turn right", exact: true }).tap();
   await expect(page.locator("#moveCount")).toContainText("1 move ");
 
   const after = await box("#board");
@@ -213,10 +242,8 @@ test("portrait: controls and parcel nudges are at least 44px", async ({ page }) 
 test("landscape: board fits the height, side by side, no clipping, arrows >= min(44, pitch), nothing jumps", async ({ page }, info) => {
   const vp = page.viewportSize()!;
   test.skip(vp.width <= vp.height, "landscape layout only");
-  await startFromTitle(page);
-  await page.locator("#villageSvg").waitFor();
-  await page.locator(".vchip").first().tap();
-  await page.locator("#mapStart").tap();
+  // The rotation lesson has no slidable rows; use the slide lesson for arrow geometry.
+  await startRoute2(page);
   await page.locator("#board [data-cell]").first().waitFor();
   const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
 
@@ -238,6 +265,7 @@ test("landscape: board fits the height, side by side, no clipping, arrows >= min
     }),
   );
   const sides = rects.filter((r) => /row/.test(r.label));
+  expect(sides.length, "two rows of slide arrows").toBeGreaterThanOrEqual(4);
   const pitch = Math.abs(sides[2].y + sides[2].h / 2 - (sides[0].y + sides[0].h / 2));
   info.annotations.push({ type: "arrow-pitch", description: `${pitch.toFixed(1)}px row pitch` });
   for (const r of rects) {
@@ -253,9 +281,14 @@ test("landscape: board fits the height, side by side, no clipping, arrows >= min
       expect(ox > 0.75 && oy > 0.75, `${a.label} overlaps ${b.label}`).toBe(false);
     }
 
-  const c = (await page.locator('#board [data-cell="16"]').boundingBox())!;
+  const c = (await page.locator('#board [data-cell="6"]').boundingBox())!;
   await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
+  const right = page.getByRole("button", { name: "Turn right", exact: true });
+  const control = (await right.boundingBox())!;
+  expect(control.y + control.height, "turn button is in reach without scrolling").toBeLessThanOrEqual(vp.height);
+  await right.tap();
   await expect(page.locator("#moveCount")).toContainText("1 move ");
+  expect(await page.evaluate(() => window.scrollY), "turning does not scroll the board away").toBe(0);
   const after = await box("#board");
   for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(after[k] - before[k]), `board ${k} moved`).toBeLessThanOrEqual(2);
   expect(await clippedBoxes(page), "no clipped text after a move").toEqual([]);
@@ -287,31 +320,17 @@ test("route 1 played to the end: idle ambient animation has no long frames", asy
     };
     requestAnimationFrame(tick);
   });
-  // Play route 1's par solution with real input: tap tile 16, then swipe row 3 left from tile 17.
-  const board = page.locator("#board");
-  const centre = async (i: number) => {
-    const b = (await board.locator(`[data-cell="${i}"]`).boundingBox())!;
-    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-  };
-  const t = await centre(16);
+  // Play the two rotations with touch, waiting for the first walk to finish before the second.
+  const t = await cellCentre(page, 5);
   await page.touchscreen.tap(t.x, t.y);
+  await page.getByRole("button", { name: "Turn right", exact: true }).tap();
   await expect(page.locator("#moveCount")).toContainText("1 move ");
-  await page.waitForTimeout(2500); // the first parcel's walk
-  const s = await centre(17);
-  await page.evaluate(async ({ x, y }: { x: number; y: number }) => {
-    const fire = (type: string, cx: number) =>
-      (document.elementFromPoint(cx, y) ?? document.body).dispatchEvent(
-        new PointerEvent(type, { pointerId: 8, pointerType: "touch", isPrimary: true, clientX: cx, clientY: y, button: 0, buttons: type === "pointerup" ? 0 : 1, bubbles: true, cancelable: true }),
-      );
-    fire("pointerdown", x);
-    for (let i = 1; i <= 8; i++) {
-      fire("pointermove", x - i * 10);
-      await new Promise((r) => setTimeout(r, 16));
-    }
-    fire("pointerup", x - 80);
-  }, s);
+  await expect(page.locator("#plist li.got")).toHaveCount(1);
+  const u = await cellCentre(page, 9);
+  await page.touchscreen.tap(u.x, u.y);
+  await page.getByRole("button", { name: "Turn right", exact: true }).tap();
   await expect(page.locator("#moveCount")).toContainText("2 moves");
-  await page.waitForTimeout(2500); // the last walk; the board is now fixed
+  await expect(page.locator("#plist li.got")).toHaveCount(2);
   // Let the ambient loop idle. Count AMBIENT frames, not our own: sample a firefly's transform on every rAF and count
   // how often it actually changed. It only moves when the engine's frame ran, so a dead loop reads 0 changes.
   await expect(page.locator("#board [data-ambient]")).toHaveAttribute("display", "inline");

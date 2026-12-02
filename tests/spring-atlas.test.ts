@@ -40,6 +40,13 @@ it("has its own composition, drawn behind the unchanged postal road and lane mar
     THISTLEDOWN_SLOTS.map(({x, y}) => `translate(${x} ${y})`),
   );
   expect(root.querySelector('[data-lane="primrose"] .vhit')).not.toBeNull();
+  const orchard = atlas.querySelector("[data-tract='hedge-and-orchard']")!;
+  const trees = orchard.querySelectorAll("[data-orchard-tree]");
+  expect(trees).toHaveLength(8);
+  for (const tree of trees) {
+    expect(tree.querySelectorAll("[data-orchard-blossom] > path")).toHaveLength(2);
+    expect(tree.querySelectorAll("[data-orchard-blossom] > circle")).toHaveLength(2);
+  }
   const encoded = atlas.outerHTML;
   app.map.select("primrose");
   expect(svg.querySelector("[data-atlas='thaw']")!.outerHTML).toBe(encoded);

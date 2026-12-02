@@ -20,6 +20,12 @@ it("paints one distinct Spring landscape per board and leaves other seasons alon
     const art = board.querySelector("[data-spring-landscape]");
     const expected = SPRING.some(({ id }) => route.id === id);
     expect(art !== null).toBe(expected);
+    const blossoms = board.querySelectorAll("[data-orchard-blossom]");
+    expect(blossoms.length > 0).toBe(["primrose", "sealed"].includes(route.id));
+    for (const bloom of blossoms) {
+      expect(bloom.querySelector(":scope > path")).not.toBeNull();
+      expect(bloom.querySelector(":scope > circle")).not.toBeNull();
+    }
     const cells = board.querySelectorAll("[data-cell]");
     expect(cells).toHaveLength(app.G!.P.w * app.G!.P.h);
     if (!art) continue;

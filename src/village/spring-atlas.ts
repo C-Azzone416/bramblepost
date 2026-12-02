@@ -1,3 +1,4 @@
+import { drawOrchardBlossom } from "../ui/spring-board-art";
 import { el, seeded } from "../ui/svg";
 import type { MapPalette } from "./look";
 
@@ -26,12 +27,16 @@ export function drawSpringAtlas(svg: SVGSVGElement, palette: MapPalette): void {
   paint(orchard, "M0 288 Q98 247 187 278 T305 250 Q359 229 413 266 L401 317 Q340 293 294 320 Q166 365 90 326 T0 350Z", palette.patches[1], .78).classList.add("vmeadow-patch");
   line(orchard, "M-6 338 Q77 311 144 323 T259 319 Q307 301 343 298", "#527959", 10, .55);
   line(orchard, "M15 413 Q63 374 143 383 Q227 390 273 364", "#d4dfaa", 5, .8);
-  for (const [x, y, s] of [[265,235,1],[317,245,1.05],[369,250,.84],[133,259,.93],[79,276,.8],[122,298,.75],[272,404,.8],[321,424,.75]]) {
-    const t = el("g", { transform: `translate(${x} ${y}) scale(${s})` }, orchard);
+  const orchardTrees = [[265,235,1],[317,245,1.05],[369,250,.84],[133,259,.93],[79,276,.8],[122,298,.75],[272,404,.8],[321,424,.75]];
+  for (const [i, [x, y, s]] of orchardTrees.entries()) {
+    const t = el("g", { "data-orchard-tree": "", transform: `translate(${x} ${y}) scale(${i % 2 ? -s : s} ${s})` }, orchard);
     el("ellipse", { cx: 6, cy: 9, rx: 20, ry: 7, fill: "#688b66", opacity: .68 }, t);
-    line(t, "M0 12L1 -15M0 -3L-8 -11M0 -1L10 -10", "#785446", 3);
-    paint(t, "M-17 -14Q-22-24 -11-28Q-7-35 1-30Q12-35 16-25Q25-17 15-11Q12-5 4-8Q-3-4-9-10Q-18-8-17-14Z", "#ecc6be");
-    paint(t, "M-18-20Q-14-30-7-28Q-2-35 4-29Q14-30 16-23Q6-20 2-24Q-7-18-18-20Z", "#fff0d9");
+    paint(t, "M-19-13Q-24-24-14-27Q-12-36-2-31Q5-37 11-30Q21-31 22-21Q28-14 18-10Q11-5 5-9Q-2-5-9-10Q-16-7-19-13Z", "#577c58");
+    paint(t, "M-18-19Q-19-25-12-26Q-9-34-3-28Q4-34 10-28Q17-29 20-22Q11-18 5-22Q-6-16-18-19Z", "#8eac72");
+    line(t, "M0 12Q3-5 0-20M1-5Q-4-13-11-18M0-12Q8-16 12-23M6-16L6-24", "#785446", 2.7);
+    paint(t, "M3-13Q11-15 14-12Q10-8 3-13Z", "#c5d796");
+    drawOrchardBlossom(t, 6, -24, .7, 17);
+    drawOrchardBlossom(t, 14, -22, 1, -10);
   }
 
   const fen = region("willow-flood-meadow");

@@ -113,6 +113,16 @@ export function drawSpringWater(g: Element, board: Board, i: number, art: Spring
   }
 }
 
+/** One inked five-petal bloom, with a warm center that holds at small map scales. */
+export function drawOrchardBlossom(parent: Element, x: number, y: number, size: number, rotation: number) {
+  const flower = el("g", { "data-orchard-blossom": "", transform: `translate(${x} ${y}) rotate(${rotation}) scale(${size})` }, parent);
+  el("path", {
+    d: "M0 -2.8C-3 -8 3 -8 2.7 -2C8 -4 9 2 3.4 2.5C6 7 0 9 -1 3.5C-5 7 -9 2 -3.5 0.6C-8 -3 -4 -7 0 -2.8Z",
+    fill: "#f3d1c6", stroke: "#9e6563", "stroke-width": 1, "stroke-linejoin": "round",
+  }, flower);
+  el("circle", { cx: 0, cy: .2, r: 1.75, fill: "#d7a264" }, flower);
+}
+
 /** Sparse fresh leafing, not the generic high-summer oak. All branches terminate inside
  * the rooted tile, below the house/badge layers and clear of neighboring sockets. */
 export function drawSpringTree(g: Element, x: number, y: number, art: SpringArt, i: number) {
@@ -142,11 +152,18 @@ export function drawSpringTree(g: Element, x: number, y: number, art: SpringArt,
   for (const [cx, cy, r] of clusters) {
     el("ellipse", { cx, cy, rx: r, ry: r * .71, fill: "url(#springCanopy)", stroke: art.dark, "stroke-width": 1.4 }, crown);
     stroke(crown, `M${cx - r * .55} ${cy} q${r * .5} -${r * .65} ${r * 1.1} -${r * .3}`, art.face, 2.3, .85);
-    if (bloom || art.mark === "primrose") {
-      const c = bloom ? "#ecc0b8" : "#e8db9f";
-      el("circle", { cx: cx + 4, cy: cy - 3, r: bloom ? 6.3 : 3.5, fill: c }, crown);
-      el("circle", { cx: cx - 4, cy: cy + 3, r: bloom ? 4.3 : 2.4, fill: c }, crown);
-    }
+  }
+  if (bloom || art.mark === "primrose") {
+    // A single flowering twig per tree. The twig ends below each bloom.
+    const sprays = [
+      { d: "M-4 -31Q-10 -38 -16 -46M-14 -43L-22 -44", big: [-16, -47], small: [-23, -44], leaf: "M-9-38Q-17-40-16-34Q-12-34-9-38Z" },
+      { d: "M1 -31Q5 -42 14 -47M8 -43L5 -51", big: [15, -48], small: [5, -52], leaf: "M6-39Q16-41 15-35Q10-34 6-39Z" },
+    ];
+    const { d, big, small, leaf } = sprays[Math.floor(i / 2) % sprays.length];
+    stroke(crown, d, "#785644", 2);
+    el("path", { d: leaf, fill: "#cfdaa1", stroke: art.dark, "stroke-width": 1 }, crown);
+    drawOrchardBlossom(crown, small[0], small[1], .68, -19);
+    drawOrchardBlossom(crown, big[0], big[1], 1.09, 13);
   }
 }
 

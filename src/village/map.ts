@@ -12,6 +12,7 @@ import { loadSave } from "../ui/save";
 import { MIN_TARGET_PX } from "../ui/board";
 import { reducedMotion } from "../ui/motion";
 import { LOOK, MAP_PALETTES, type MapPalette } from "./look";
+import { drawSpringAtlas, drawSpringWaters } from "./spring-atlas";
 import { el, icon, seeded, starRow } from "../ui/svg";
 import { BRIDGES, LANES, MAP_H, MAP_W, NEIGHBOURHOODS, PONDS, SEASONS, STREAM, STREAM_RIPPLES, fogAt, postOfficeBounds, postOfficeSpriteOf, reservedSlots, sceneryOf, type Lane, type Season } from "./data";
 import { allLanes, newStamps, type LaneProgress, type NeighbourhoodProgress, type VillageProgress } from "./progress";
@@ -214,6 +215,9 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
         w,
       );
     });
+    // A sprout silhouette marks the first regional plate without changing the other wedges.
+    const sprout = el("g", { "data-wheel-motif": "spring-sprout", "aria-hidden": "true", transform: "translate(15 -16)" }, w);
+    el("path", { d: "M0 6Q2-1 1-6M1-1Q-7-1-7-7Q-1-7 1-1M2 0Q4-8 10-8Q9-2 2 0", fill: "none", stroke: "#153f38", "stroke-width": 2.8, "stroke-linecap": "round", "stroke-linejoin": "round" }, sprout);
     el("circle", { r: 9, fill: LOOK.nodeRim }, w);
   }
 
@@ -235,8 +239,10 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       '<filter id="vDrop" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="3" stdDeviation="3" style="flood-color:var(--shadow);flood-opacity:var(--shadow-a)"/></filter>';
 
     el("rect", { width: MAP_W, height: MAP_H, fill: "url(#vMeadow)", class: "vmeadow-base" }, svg);
-    drawMeadow(palette);
+    if (hoodNow().season === "spring") drawSpringAtlas(svg, palette);
+    else drawMeadow(palette);
     el("rect", { width: MAP_W, height: MAP_H, style: "fill:var(--tint);opacity:var(--tint-a)", "pointer-events": "none" }, svg); // the season's sky tint (none in spring)
+    if (hoodNow().season === "spring") drawSpringWaters(svg);
     if (sceneryOf(hoodNow()).water) drawWater();
     if (sceneryOf(hoodNow()).mere) drawMere();
     if (sceneryOf(hoodNow()).brook) drawBrook();

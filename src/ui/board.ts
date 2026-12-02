@@ -228,7 +228,12 @@ export function createBoard(host: BoardHost) {
         else {
           if (!spring && !summer) drawFlecks(tg, rnd, v[i] & 15);
           drawPath(tg, v[i] & 15, reach.has(i), !!summer);
-          if (v[i] & SUN) el("use", { href: "#sunflower", x: -20, y: -20, width: 40, height: 40, class: "sun" }, tg);
+          if (v[i] & SUN) {
+            // The sunflower's dark arrow needs an uninterrupted light ground on Summer's inked routes.
+            // Leave each full path arm and socket visible outside this inset junction medallion.
+            if (summer) el("circle", { r: 27, fill: "#fff0c6", "aria-hidden": "true", "pointer-events": "none" }, tg);
+            el("use", { href: "#sunflower", x: -20, y: -20, width: 40, height: 40, class: "sun" }, tg);
+          }
         }
       } else if (k === "water") {
         if (spring) drawSpringWater(tg, P, i, spring);

@@ -1,4 +1,3 @@
-import { ACTIVE_ENDING, springEndingRoute } from "../content/active";
 /**
  * The village map: Thistledown between routes. Finished lanes carry a stamp with their best stars,
  * the next lane is open, and later seasons wait under fog. Choosing a lane starts its route.
@@ -15,8 +14,8 @@ import { reducedMotion } from "../ui/motion";
 import { LOOK, MAP_PALETTES, type MapPalette } from "./look";
 import { el, icon, seeded, starRow } from "../ui/svg";
 import { BRIDGES, LANES, MAP_H, MAP_W, NEIGHBOURHOODS, PONDS, SEASONS, STREAM, STREAM_RIPPLES, fogAt, postOfficeBounds, postOfficeSpriteOf, reservedSlots, sceneryOf, type Lane, type Season } from "./data";
-import { allLanes, newStamps, villageProgress, type LaneProgress, type NeighbourhoodProgress, type VillageProgress } from "./progress";
-import { endingSeen } from "../door/endingSave";
+import { allLanes, newStamps, type LaneProgress, type NeighbourhoodProgress, type VillageProgress } from "./progress";
+import { campaignProgress, villageEndingRead } from "./campaign";
 import { PIP_SIZE, RING_HALO_W, RING_R, calloutShape, layoutMarkers } from "./pip";
 import { loadVillage, markStamped } from "./save";
 import { loadCurrent, saveCurrent } from "./current";
@@ -74,7 +73,7 @@ const MARKUP = `
       <div><small id="mapSeason">Spring</small><h1 id="mapTitle" tabindex="-1">Thistledown</h1></div>
     </div>
     <div class="vcount">
-      <span title="Stamps">${icon("icoCheckHud", "0 0 28 28")}<b id="mapStamps">0</b><i id="mapStampsOf">/ 5 stamps</i></span>
+      <span title="Stamps">${icon("icoCheckHud", "0 0 28 28")}<b id="mapStamps">0</b><i id="mapStampsOf">/ 0 stamps</i></span>
       <span title="Stars">${icon("rbStarRim", "0 0 48 48")}<b id="mapStars">0</b><i id="mapStarsOf">/ 0 stars</i></span>
     </div>
     <button class="btn ghost" id="mapBack" type="button" hidden></button>
@@ -100,7 +99,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
   const view = q("mapView");
   const svg = q<SVGSVGElement>("villageSvg");
   const index = new Map(routes.map((r, i) => [r.id, i]));
-  let progress = villageProgress({});
+  let progress = campaignProgress({});
   let selected: string | null = null;
   let fresh: string[] = [];
   /** Spring completion also controls the existing path-complete styling. */
@@ -120,11 +119,10 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
   const hoodDone = (i: number) => !!progress.hoods[i]?.lanes.length && progress.hoods[i].lanes.every((l) => l.state === "done");
   const complete = (i: number) => {
     const last = progress.hoods[i]?.lanes.at(-1)?.id;
-    const ending = ACTIVE_ENDING.find((scene) => scene.route === last);
-    return hoodDone(i) && (!ending || endingSeen(undefined, ending.route === springEndingRoute() ? undefined : ending.route));
+    return last !== undefined && hoodDone(i) && villageEndingRead(last);
   };
   const canEnter = (i: number) =>
-    i === 0 || (i > 0 && i < NEIGHBOURHOODS.length && (!!opts.openAll || complete(i - 1)));
+    progress.hoods[i] !== undefined && (!!opts.openAll || progress.hoods[i].state !== "locked");
 
   q("mapHowTo").addEventListener("click", () => opts.onRouteList());
   if (opts.onAlbum) {
@@ -145,7 +143,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
 
   /* ---------- reading progress ---------- */
   function refresh() {
-    progress = villageProgress(loadSave().best);
+    progress = campaignProgress(loadSave().best);
     finished = complete(0);
     const saved = loadCurrent().id;
     current = canEnter(NEIGHBOURHOODS.findIndex((n) => n.id === saved)) ? saved : NEIGHBOURHOODS[0].id;
@@ -976,7 +974,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       best = `<div class="vbest"><span>Not delivered yet · par ${L.par}</span></div>`;
       act = `<button class="btn red" type="button" id="mapStart">Start route</button>`;
     } else {
-      const prev = l.n > 1 ? l.hood.lanes[l.n - 2] : undefined;
+      const prev = l.hood.lanes.slice(0, l.n - 1).find((lane) => lane.state !== "done");
       const why =
         l.hood.state !== "open"
           ? `This lane opens in ${SEASON_LABEL[l.hood.season].toLowerCase()}.`
@@ -1074,7 +1072,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
     }
     if (token !== run || view.hidden) return; // the player left the map, reset or went back meanwhile
     entering = false;
-    progress = villageProgress(loadSave().best);
+    progress = campaignProgress(loadSave().best);
     if (!canEnter(i)) {
       paint(); // the unlock is gone: show the map as it now stands
       return;

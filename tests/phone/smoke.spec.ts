@@ -283,8 +283,12 @@ test("landscape: board fits the height, side by side, no clipping, arrows >= min
 
   const c = (await page.locator('#board [data-cell="6"]').boundingBox())!;
   await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
-  await page.getByRole("button", { name: "Turn right", exact: true }).tap();
+  const right = page.getByRole("button", { name: "Turn right", exact: true });
+  const control = (await right.boundingBox())!;
+  expect(control.y + control.height, "turn button is in reach without scrolling").toBeLessThanOrEqual(vp.height);
+  await right.tap();
   await expect(page.locator("#moveCount")).toContainText("1 move ");
+  expect(await page.evaluate(() => window.scrollY), "turning does not scroll the board away").toBe(0);
   const after = await box("#board");
   for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(after[k] - before[k]), `board ${k} moved`).toBeLessThanOrEqual(2);
   expect(await clippedBoxes(page), "no clipped text after a move").toEqual([]);

@@ -340,6 +340,20 @@ describe("trailing click after a touch move", () => {
     expect(bp.G!.moves).toBe(1);
   });
 
+  it("a trailing board click cannot turn a tile, but a fresh tap on the turn button can", () => {
+    const { x, y } = centre(gardenCell());
+    fire("pointerdown", x, y);
+    fire("pointerup", x, y);
+    const turn = document.getElementById("cwBtn") as HTMLButtonElement;
+    const click = () => turn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    expect(turn.disabled).toBe(false);
+    click();
+    expect(bp.G!.moves).toBe(0);
+    turn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 2, pointerType: "touch" }));
+    click();
+    expect(bp.G!.moves).toBe(1);
+  });
+
   it("a keyboard-style click (detail 0) on an arrow within the window still makes a move", () => {
     swipeTile();
     expect(bp.G!.moves).toBe(1);

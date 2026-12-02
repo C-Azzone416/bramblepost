@@ -227,6 +227,10 @@ kbd{font-family:var(--ui);font-weight:600;font-size:12px;background:var(--ink);c
   .boardcol .stage{grid-area:board;padding:2px;border-radius:20px;min-width:0}
   .boardcol .banner{grid-area:banner;min-height:46px;font-size:14px;padding:8px 12px}
   .boardcol .controls{grid-area:controls}
+  /* Keep turns in thumb reach beside the board, even when the satchel needs more height. */
+  .game[data-touch-controls]{grid-template-areas:"board controls" "board satchel" "board banner" ". help"}
+  .game[data-touch-controls] .controls{display:flex;flex-wrap:wrap}
+  .game[data-touch-controls] .controls .btn{flex:1 0 auto;padding-inline:9px}
   /* Height is the viewport minus the header, padding and stage padding; width follows from the viewBox. */
   #board{height:calc(100vh - 74px - env(safe-area-inset-bottom,0px));height:calc(100dvh - 74px - env(safe-area-inset-bottom,0px));width:auto;max-width:100%;max-height:none;margin:0 auto}
   .satchel{padding:10px 12px}

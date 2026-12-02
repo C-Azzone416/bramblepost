@@ -588,10 +588,11 @@ export function createBoard(host: BoardHost) {
   // A tap or swipe that makes a move can reflow the page (the first move locks the satchel, which shrinks the panel above the board).
   // Safari then fires the trailing click at the same page point, which can now be an arrow: swallow that ghost click.
   // Only pointer-generated clicks (detail > 0) are swallowed; keyboard activation of an arrow (detail 0) always goes through.
-  // Any new pointerdown clears this, so a real follow-up tap on an arrow still works.
+  // A board gesture owns its trailing click even if a control is now under the pointer.
+  // A fresh pointerdown on the board or controls permits the user's next click.
   let ghostClickUntil = 0;
-  board.addEventListener("pointerdown", () => (ghostClickUntil = 0), true);
-  board.addEventListener(
+  game.addEventListener("pointerdown", () => { if (!drag) ghostClickUntil = 0; }, true);
+  game.addEventListener(
     "click",
     (e) => {
       if (e.detail > 0 && performance.now() < ghostClickUntil) {

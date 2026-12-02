@@ -49,7 +49,7 @@ Names in quotation where informal are working art-board names, not public route 
 | Sealed Lane | 6×5 · par 5 · signed/timed/cat stack | Enclosed herb/seed-bed courtyards and pear-blossom boundary; no water motif in this dry route; existing selectable beds distinct from off-board plots. |
 | Last Round | 6×5 · par 6 · two pies and signed order/cat | Spring watershed and comfortable warm windows, a compact green/pink/red echo of the village below the distant orchards; protect complex crossings and small phones. |
 
-### Summer · Hollowmere (design only until Spring feedback)
+### Summer · Hollowmere (second private Playtest slice)
 | ID / working art-board name | Board / existing teaching | Landmark and material |
 |---|---|---|
 | summer-1 · Mere Gate | 5×5 · 3 · one turner | Sunny stubble gate with reed shapes in distance; isolate the first rotating sunflower. |
@@ -62,6 +62,13 @@ Names in quotation where informal are working art-board names, not public route 
 | summer-8 · Field Loop | 6×5 · 6 · wrap turner + cat | Dry linked field edges with a single low boundary; no fake wrap arrows beyond controls. |
 | summer-9 · Reed Bridge | 6×5 · 6 · bridge + turner + pie/cat | Blue-green channel nearly enclosed by tall reed groups, cream plank highlight. |
 | summer-10 · Mere's End | 6×5 · 7 · bridge/turner + pie, key & cat | Wide dusk-colored mere, dark jetty and muted shutters, strongest postcard of Hollowmere. |
+
+#### Summer preview acceptance
+
+- Open Hollowmere through the private Playtest menu. Read the warm south fields, shaded west shore, and northern field margin as one connected village. The original mere, footpaths, route pins, two instructional arrows, and locked areas stay in place.
+- Open all ten Summer routes. Seven still have no playable water; only routes 5, 9, and 10 show the real mere crossing. Distinguish them by cut reeds and sun-worn timber, taller reeds, and deeper water and dark jetty accents. The warm field textures and mature canopy replace Spring's flowers and young crowns.
+- On route 3, select a movable path and take one turn; both existing sunflower tiles turn only when the move is committed. On route 5, quarter-turn the anchored bridge without moving its cell. Preserve the original movement controls and route records. Return from Playtest and verify the original save is unchanged.
+- Run the unchanged rendered contrast proof and the new ten-route phone tour. Require fresh independent QA and judge review, exact GitHub checks and a standard-only leak check before updating the same owner-private Preview. Keep Autumn, Winter, story and Production unchanged.
 
 ### Autumn · Conker Corner (design only)
 | ID / working art-board name | Board / existing teaching | Landmark and material |

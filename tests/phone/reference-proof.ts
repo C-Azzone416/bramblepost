@@ -134,7 +134,30 @@ async function compareReferences(page: Page, clean: ProofCapture, other: ProofCa
   // and subsequent reads, inductively; changing an unread byte cannot influence any detector decision.
   const pixels = full.every((r) => r.sameDimensions && r.inside === 0);
   const accepted = dimensions && geometry && dom && reads && pixels;
-  if (diagnose && !accepted) console.log("HELP_REFERENCE_CONTRACT " + JSON.stringify({ dimensions, geometry, dom, reads, pixels }));
+  if (diagnose && !accepted) {
+    // Report only structural offsets, never markup, text, attribute values, or pixel data.
+    const firstDifference = (left: unknown, right: unknown, trail = ""): string | undefined => {
+      if (left === right) return undefined;
+      if (Array.isArray(left) && Array.isArray(right)) {
+        if (left.length !== right.length) return trail + ".length";
+        for (let i = 0; i < left.length; i++) {
+          const diff = firstDifference(left[i], right[i], trail + "." + i);
+          if (diff) return diff;
+        }
+        return undefined;
+      }
+      return trail || ".value";
+    };
+    const domOffsets = !dom ? REFERENCES.flatMap((mode) => {
+      if (a.dom[mode] === b.dom[mode]) return [];
+      const left = JSON.parse(a.dom[mode]), right = JSON.parse(b.dom[mode]);
+      return [{ mode, offsets: ["tree", "layout", "viewport", "scroll", "dpr"].flatMap((key) => {
+        const diff = firstDifference(left[key], right[key]);
+        return diff === undefined ? [] : [key + diff];
+      }) }];
+    }) : [];
+    console.log("HELP_REFERENCE_CONTRACT " + JSON.stringify({ dimensions, geometry, dom, reads, pixels, domOffsets }));
+  }
   return { accepted, dimensions, geometry, dom, reads, pixels, full,
     work: { metadataRejected: false, decodedModes: result.rows.map((r) => r.mode), identicalModes,
       decodedImages: result.decodedImages, scannedPixels: result.scannedPixels, decodeMs: result.decodeMs, scanMs: result.scanMs,

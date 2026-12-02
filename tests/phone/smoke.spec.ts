@@ -44,7 +44,7 @@ test("map, route 1, one rotation tap", async ({ page }, info) => {
   await noSideways(page);
 });
 
-test("route 2, one touch swipe", async ({ page }) => {
+const startRoute2 = async (page: Page) => {
   await page.addInitScript(() => {
     localStorage.setItem("bramblepost-playtest-v1", JSON.stringify({ best: { primrose: { stars: 3, moves: 2 } } }));
   });
@@ -52,6 +52,10 @@ test("route 2, one touch swipe", async ({ page }) => {
   await page.locator("#titleContinue").tap();
   await page.locator('.vchip[data-lane="millpond"]').tap();
   await page.locator("#mapStart").tap();
+};
+
+test("route 2, one touch swipe", async ({ page }) => {
+  await startRoute2(page);
   const board = page.locator("#board");
   await expect(board.locator("[data-cell]")).toHaveCount(16);
   await board.scrollIntoViewIfNeeded();
@@ -222,10 +226,8 @@ test("portrait: controls and parcel nudges are at least 44px", async ({ page }) 
 test("landscape: board fits the height, side by side, no clipping, arrows >= min(44, pitch), nothing jumps", async ({ page }, info) => {
   const vp = page.viewportSize()!;
   test.skip(vp.width <= vp.height, "landscape layout only");
-  await startFromTitle(page);
-  await page.locator("#villageSvg").waitFor();
-  await page.locator(".vchip").first().tap();
-  await page.locator("#mapStart").tap();
+  // The rotation lesson has no slidable rows; use the slide lesson for arrow geometry.
+  await startRoute2(page);
   await page.locator("#board [data-cell]").first().waitFor();
   const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
 
@@ -247,6 +249,7 @@ test("landscape: board fits the height, side by side, no clipping, arrows >= min
     }),
   );
   const sides = rects.filter((r) => /row/.test(r.label));
+  expect(sides.length, "two rows of slide arrows").toBeGreaterThanOrEqual(4);
   const pitch = Math.abs(sides[2].y + sides[2].h / 2 - (sides[0].y + sides[0].h / 2));
   info.annotations.push({ type: "arrow-pitch", description: `${pitch.toFixed(1)}px row pitch` });
   for (const r of rects) {
@@ -262,7 +265,7 @@ test("landscape: board fits the height, side by side, no clipping, arrows >= min
       expect(ox > 0.75 && oy > 0.75, `${a.label} overlaps ${b.label}`).toBe(false);
     }
 
-  const c = (await page.locator('#board [data-cell="5"]').boundingBox())!;
+  const c = (await page.locator('#board [data-cell="6"]').boundingBox())!;
   await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
   await expect(page.locator("#moveCount")).toContainText("1 move ");
   const after = await box("#board");

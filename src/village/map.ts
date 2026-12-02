@@ -12,7 +12,7 @@ import { loadSave } from "../ui/save";
 import { MIN_TARGET_PX } from "../ui/board";
 import { reducedMotion } from "../ui/motion";
 import { LOOK, MAP_PALETTES, type MapPalette } from "./look";
-import { drawSpringAtlas, drawSpringWaters } from "./spring-atlas";
+import { drawSpringAtlas, drawSpringFootbridges, drawSpringWaters } from "./spring-atlas";
 import { el, icon, seeded, starRow } from "../ui/svg";
 import { BRIDGES, LANES, MAP_H, MAP_W, NEIGHBOURHOODS, PONDS, SEASONS, STREAM, STREAM_RIPPLES, fogAt, postOfficeBounds, postOfficeSpriteOf, reservedSlots, sceneryOf, type Lane, type Season } from "./data";
 import { allLanes, newStamps, type LaneProgress, type NeighbourhoodProgress, type VillageProgress } from "./progress";
@@ -251,6 +251,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
     if (sceneryOf(hoodNow()).lake) drawLake();
 
     drawLanes();
+    if (hoodNow().season === "spring") drawSpringFootbridges(svg);
     if (sceneryOf(hoodNow()).water) for (const b of BRIDGES) drawBridge(b.x, b.y, b.angle);
     drawTrees();
     drawBuildings();

@@ -32,6 +32,10 @@ it("has its own composition, drawn behind the unchanged postal road and lane mar
     expect(art.getAttribute("pointer-events")).toBe("none");
     expect(art.compareDocumentPosition(svg.querySelector(".vlaneLines")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }
+  const footbridges = svg.querySelector("[data-structures='spring-rill-footbridges']")!;
+  expect(footbridges.children).toHaveLength(2);
+  expect(footbridges.getAttribute("pointer-events")).toBe("none");
+  expect(footbridges.compareDocumentPosition(svg.querySelector(".vnodes")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect([...svg.querySelectorAll(".vnode")].map(e => e.getAttribute("transform"))).toEqual(
     THISTLEDOWN_SLOTS.map(({x, y}) => `translate(${x} ${y})`),
   );

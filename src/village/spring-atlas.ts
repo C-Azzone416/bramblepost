@@ -22,7 +22,7 @@ export function drawSpringAtlas(svg: SVGSVGElement, palette: MapPalette): void {
   ]) line(hill, d, "#d9e6ad", 3, .65);
 
   const orchard = region("hedge-and-orchard");
-  paint(orchard, "M0 256 Q118 205 176 225 Q211 237 263 218 T366 244 Q412 258 465 234 L471 338 Q421 322 372 303 T270 308 Q199 369 102 350 T0 386Z", "#6f9e75", .68);
+  paint(orchard, "M0 256 Q118 205 176 225 Q211 237 263 218 T366 244 Q412 258 444 243 Q463 234 464 253 Q457 299 471 338 Q421 322 372 303 T270 308 Q199 369 102 350 T0 386Z", "#6f9e75", .68);
   paint(orchard, "M0 288 Q98 247 187 278 T305 250 Q359 229 413 266 L401 317 Q340 293 294 320 Q166 365 90 326 T0 350Z", palette.patches[1], .78).classList.add("vmeadow-patch");
   line(orchard, "M-6 338 Q77 311 144 323 T259 319 Q307 301 343 298", "#527959", 10, .55);
   line(orchard, "M15 413 Q63 374 143 383 Q227 390 273 364", "#d4dfaa", 5, .8);
@@ -109,5 +109,17 @@ export function drawSpringWaters(svg: SVGSVGElement): void {
   el("path", { d: "M0 23h22M11 12v22M3 15l16 16M19 15 3 31", fill: "none", stroke: "#755849", "stroke-width": 2 }, mill);
   for (const [x, y] of [[405,528],[446,477],[477,511],[951,192],[793,297],[697,355],[631,361]]) {
     el("path", { d: `M${x-5} ${y}q0-5-3-10m9 10q0-7 1-13m3 12q0-4 4-8`, stroke: "#607956", "stroke-width": 2.2, fill: "none", "stroke-linecap": "round" }, g);
+  }
+}
+
+/** Carry the postal trail over the two intersections with the east rill, without becoming a hit target. */
+export function drawSpringFootbridges(svg: SVGSVGElement): void {
+  const g = el("g", { "data-structures": "spring-rill-footbridges", "aria-hidden": "true", "pointer-events": "none" }, svg);
+  // The bridge centers/angles follow the quadratic trail between slots 6 and 7.
+  for (const [x, y, angle] of [[733, 333, -1], [612, 357, -20]]) {
+    const b = el("g", { transform: `translate(${x} ${y}) rotate(${angle})` }, g);
+    el("rect", { x: -17, y: -9, width: 34, height: 18, rx: 3, fill: "#dbb987", stroke: "#6f5440", "stroke-width": 2 }, b);
+    el("path", { d: "M-10 -8v16m7 -16v16m7 -16v16m7 -16v16", fill: "none", stroke: "#a7805e", "stroke-width": 1.6 }, b);
+    el("path", { d: "M-18-9H18M-18 9H18", fill: "none", stroke: "#6f5440", "stroke-width": 2.4, "stroke-linecap": "round" }, b);
   }
 }

@@ -73,9 +73,14 @@ export function drawSpringVerge(g: Element, art: SpringArt, seed: number, fixed:
   const line = (path: string, color = d, width = 2.2) => stroke(patch, path, color, width);
   const dot = (cx: number, cy: number, r: number, fill: string) => el("circle", { cx, cy, r, fill }, patch);
   if (art.mark === "primrose" || art.mark === "blossom") {
-    el("ellipse", { cx: 0, cy: 5, rx: 12, ry: 5, fill: d, opacity: .65 }, patch);
-    const c = art.mark === "primrose" ? "#f7e4a0" : "#eac3ba";
-    dot(-6, 1, 4, c); dot(4, -4, 5, c); dot(4, -4, 1.6, "#a27553"); dot(8, 5, 3.6, c);
+    // A few rooted verge plants, not repeated bright flecks under every tree.
+    if (seed % 5 !== 0) return;
+    line("M-4 9Q-2 1-6-4M2 9Q1 1 6-6", "#526f47", 2.1);
+    el("path", { d: "M-4 6Q-13 5-11 0Q-6 0-4 6ZM1 5Q9 1 10 6Q5 9 1 5Z", fill: "#94aa68" }, patch);
+    if (art.mark === "primrose") {
+      drawOrchardBlossom(patch, -6, -4, .62, 14, true);
+      drawOrchardBlossom(patch, 6, -6, .82, -10, true);
+    }
   } else if (art.mark === "reed" || art.mark === "willow") {
     line("M-8 9 Q-6 -6 -12 -8 M0 10 Q4 -6 4 -12 M6 8 Q8 0 12 -7");
     line("M-13 -8 l-1 -4 M4 -12 l1 -3 M12 -7 l1 -3", "#8c684c", 3.6);
@@ -114,11 +119,11 @@ export function drawSpringWater(g: Element, board: Board, i: number, art: Spring
 }
 
 /** One inked five-petal bloom, with a warm center that holds at small map scales. */
-export function drawOrchardBlossom(parent: Element, x: number, y: number, size: number, rotation: number) {
-  const flower = el("g", { "data-orchard-blossom": "", transform: `translate(${x} ${y}) rotate(${rotation}) scale(${size})` }, parent);
+export function drawOrchardBlossom(parent: Element, x: number, y: number, size: number, rotation: number, primrose = false) {
+  const flower = el("g", { [primrose ? "data-verge-primrose" : "data-orchard-blossom"]: "", transform: `translate(${x} ${y}) rotate(${rotation}) scale(${size})` }, parent);
   el("path", {
     d: "M0 -2.8C-3 -8 3 -8 2.7 -2C8 -4 9 2 3.4 2.5C6 7 0 9 -1 3.5C-5 7 -9 2 -3.5 0.6C-8 -3 -4 -7 0 -2.8Z",
-    fill: "#f3d1c6", stroke: "#9e6563", "stroke-width": 1, "stroke-linejoin": "round",
+    fill: primrose ? "#f7e4a0" : "#f3d1c6", stroke: primrose ? "#896b43" : "#9e6563", "stroke-width": 1, "stroke-linejoin": "round",
   }, flower);
   el("circle", { cx: 0, cy: .2, r: 1.75, fill: "#d7a264" }, flower);
 }
@@ -153,7 +158,7 @@ export function drawSpringTree(g: Element, x: number, y: number, art: SpringArt,
     el("ellipse", { cx, cy, rx: r, ry: r * .71, fill: "url(#springCanopy)", stroke: art.dark, "stroke-width": 1.4 }, crown);
     stroke(crown, `M${cx - r * .55} ${cy} q${r * .5} -${r * .65} ${r * 1.1} -${r * .3}`, art.face, 2.3, .85);
   }
-  if (bloom || art.mark === "primrose") {
+  if ((bloom || art.mark === "primrose") && i % 5 !== 1) {
     // A single flowering twig per tree. The twig ends below each bloom.
     const sprays = [
       { d: "M-4 -31Q-10 -38 -16 -46M-14 -43L-22 -44", big: [-16, -47], small: [-23, -44], leaf: "M-9-38Q-17-40-16-34Q-12-34-9-38Z" },

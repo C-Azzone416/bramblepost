@@ -27,6 +27,9 @@ it("paints one distinct Spring landscape per board and leaves other seasons alon
       expect(bloom.querySelector(":scope > circle")).not.toBeNull();
     }
     const cells = board.querySelectorAll("[data-cell]");
+    const vergeFlowers = board.querySelectorAll("[data-verge-primrose]");
+    expect(vergeFlowers.length > 0).toBe(route.id === "primrose");
+    expect(vergeFlowers.length).toBeLessThan(cells.length);
     expect(cells).toHaveLength(app.G!.P.w * app.G!.P.h);
     if (!art) continue;
     expect(art.getAttribute("pointer-events")).toBe("none");

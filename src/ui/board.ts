@@ -10,6 +10,7 @@ import { gateOpen, houseOf } from "./satchel";
 import { createStepout } from "./neighbours";
 import { $, el, seeded } from "./svg";
 import { drawSpringBoardBase, drawSpringGround, drawSpringLandmark, drawSpringTree, drawSpringVerge, drawSpringWater, springArtFor } from "./spring-board-art";
+import { drawSummerBed, drawSummerBoardBase, drawSummerGround, drawSummerTree, drawSummerWater, summerArtFor, SUMMER_SHORE } from "./summer-board-art";
 
 export interface Anim {
   rot?: { i: number; d: number };
@@ -92,7 +93,9 @@ export function createBoard(host: BoardHost) {
     const gh = P.h * T * TILT; // the grid's height on screen
     el("ellipse", { cx: W / 2, cy: MY + gh + EDGE + 26, rx: P.w * T * 0.54, ry: 20, fill: "#3b2a14", opacity: 0.3, filter: "url(#soft)" }, svg);
     const spring = springArtFor(g().L.id);
+    const summer = summerArtFor(g().L.id);
     if (spring) drawSpringBoardBase(svg, P, spring);
+    else if (summer) drawSummerBoardBase(svg, P, summer);
     else {
       el("rect", { x: MX - 12, y: MY - 12 + EDGE, width: P.w * T + 24, height: gh + 22, rx: 24, fill: "#4a2f18" }, svg);
       el("rect", { x: MX - 12, y: MY - 12 + EDGE * 0.45, width: P.w * T + 24, height: gh + 22, rx: 24, fill: "#7f532d" }, svg);
@@ -189,6 +192,7 @@ export function createBoard(host: BoardHost) {
     const P = s.P;
     const v = s.v;
     const spring = springArtFor(s.L.id);
+    const summer = summerArtFor(s.L.id);
     const reach = reachable(P, v, s.at);
     const lit = new Map<number, { h: boolean; v: boolean }>();
     for (const x of reachableCrossings(P, v, s.at))
@@ -215,33 +219,41 @@ export function createBoard(host: BoardHost) {
         if (spring) {
           drawSpringGround(tg, spring, false, alt);
           drawSpringVerge(tg, spring, id, false);
-        } else drawGrass(tg, false, alt);
-        if (v[i] === BED) drawBed(tg, rnd);
+        } else if (summer) drawSummerGround(tg, summer, id, false, alt);
+        else drawGrass(tg, false, alt);
+        if (v[i] === BED) {
+          if (summer) drawSummerBed(tg);
+          else drawBed(tg, rnd);
+        }
         else {
-          if (!spring) drawFlecks(tg, rnd, v[i] & 15);
-          drawPath(tg, v[i] & 15, reach.has(i));
+          if (!spring && !summer) drawFlecks(tg, rnd, v[i] & 15);
+          drawPath(tg, v[i] & 15, reach.has(i), !!summer);
           if (v[i] & SUN) el("use", { href: "#sunflower", x: -20, y: -20, width: 40, height: 40, class: "sun" }, tg);
         }
       } else if (k === "water") {
         if (spring) drawSpringWater(tg, P, i, spring);
+        else if (summer) drawSummerWater(tg, P, i, summer);
         else drawWater(tg, P, i);
       } else if (k === "ice") {
         // a lit crossing: this ice cell is on a completed crossing, and the sheen runs along that crossing's own direction
         drawIce(tg, P, i, rnd, lit.get(i) ?? null);
       } else if (k === "bridge") {
         if (spring) drawSpringWater(tg, P, i, spring);
+        else if (summer) drawSummerWater(tg, P, i, summer);
         else drawWater(tg, P, i);
-        drawBridge(tg, v[i], reach.has(i));
+        drawBridge(tg, v[i], reach.has(i), summer ? (summer[0] === "meresend" ? "dusk" : "weathered") : undefined);
       } else {
         if (spring) {
           drawSpringGround(tg, spring, true, alt);
           drawSpringVerge(tg, spring, i, true);
           if (k === "tree") drawSpringLandmark(tg, spring, i, P.w);
-        } else drawGrass(tg, true, alt);
-        el("ellipse", { cx: 0, cy: 28, rx: 30, ry: 9, fill: spring?.shore ?? "#efd29c", opacity: 0.85 }, tg);
+        } else if (summer) drawSummerGround(tg, summer, i, true, alt);
+        else drawGrass(tg, true, alt);
+        el("ellipse", { cx: 0, cy: 28, rx: 30, ry: 9, fill: spring?.shore ?? (summer ? SUMMER_SHORE : "#efd29c"), opacity: 0.85 }, tg);
         // standing things: unsquashed, with their feet at the projected spot (rows are drawn back to front, so near overlaps far)
         if (k === "tree") {
           if (spring) drawSpringTree(layers.tops, cx, sy0 + 78 * TILT, spring, i);
+          else if (summer) drawSummerTree(layers.tops, cx, sy0 + 78 * TILT, summer, i, P.w, P.h);
           else el("use", { href: "#oak", x: cx - 42, y: sy0 + 78 * TILT - 92, width: 84, height: 92 }, layers.tops);
         }
         if (k === "b") drawBuilding(i, cx, sy0);

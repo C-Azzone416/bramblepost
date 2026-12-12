@@ -108,7 +108,9 @@ describe("village map", () => {
   });
 
   it("a locked lane says what opens it and can't be started", () => {
+    chip("millpond").focus();
     chip("millpond").click();
+    expect(document.activeElement).toBe(document.querySelector("#mapPanel .vbest.locked"));
     expect(app.map.selected).toBe("millpond");
     expect(chip("millpond").getAttribute("aria-pressed")).toBe("true");
     expect($("mapPanel").textContent).toMatch(/Deliver Primrose Lane first/);
@@ -121,6 +123,7 @@ describe("village map", () => {
   it("tapping a lane on the map selects it", () => {
     document.querySelector<SVGGElement>('#villageSvg .vnode[data-lane="primrose"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(app.map.selected).toBe("primrose");
+    expect(document.activeElement).toBe(startBtn());
   });
 
   it("Start route plays that lane", () => {
@@ -136,7 +139,7 @@ describe("village map", () => {
     expect($("gameView").hidden).toBe(true);
     expect($("mapView").hidden).toBe(false);
     expect(chipStates()).toEqual(["done", "open", ...Array(ROUTES.length - 2).fill("locked")]);
-    expect(chip("primrose").getAttribute("aria-label")).toBe("Route 1, Primrose Lane, 3 of 3 stars");
+    expect(chip("primrose").getAttribute("aria-label")).toBe("Route 1 Primrose Lane, 3 of 3 stars");
     expect($("mapStamps").textContent).toBe("1");
     expect($("mapStars").textContent).toBe("3");
     expect($("mapNews").hidden).toBe(false);
@@ -148,7 +151,9 @@ describe("village map", () => {
   });
 
   it("a stamped lane offers a replay", () => {
+    chip("primrose").focus();
     chip("primrose").click();
+    expect(document.activeElement).toBe(startBtn());
     expect(startBtn().textContent).toBe("Play again");
     expect($("mapPanel").textContent).toMatch(/Best 2 moves · par 2/);
   });

@@ -46,7 +46,7 @@ export interface VillageMapOptions {
 export interface VillageMap {
   /** Re-read progress, draw the map and show it. */
   show(): void;
-  /** Move focus to the next lane's chip (or the map heading when no lane is open), for keyboard and screen reader users. */
+  /** Focus the map heading without scrolling past the illustration. The next lane stays selected. */
   focus(): void;
   hide(): void;
   /** Re-read the saved village after a reset and drop any entry in flight, without painting. */
@@ -765,14 +765,12 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       el("use", { href: "#acornHouse", x: 6, y: -50, width: 50, height: 62 }, ghosts);
       el("ellipse", { cx: -10, cy: 34, rx: 140, ry: 44, fill: "url(#vFog)" }, g);
       if (open) {
-        // a real button laid over the map where the plate would be, so keyboard, touch and screen readers can use it
+        // The full travel label sits below the illustration, clear of the map edge and stop targets.
         entry.hidden = false;
         entry.dataset.hood = h.id;
         entry.textContent = `Go to ${h.name}`;
         if (entering) entry.setAttribute("aria-disabled", "true");
         else entry.removeAttribute("aria-disabled");
-        entry.style.left = `${((x / MAP_W) * 100).toFixed(2)}%`;
-        entry.style.top = `${(((y + 42) / MAP_H) * 100).toFixed(2)}%`;
         continue;
       }
       later.push(() => {
@@ -927,7 +925,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       b.dataset.lane = l.id;
       b.setAttribute("aria-pressed", String(l.id === selected));
       const status = l.state === "done" ? `${l.stars} of 3 stars` : l.state === "open" ? "open" : "locked";
-      b.setAttribute("aria-label", `Route ${l.n}, ${nameOf(l.id)}, ${status}`);
+      b.setAttribute("aria-label", `Route ${l.n} ${nameOf(l.id)}, ${status}`);
       b.innerHTML =
         `<span class="vchipNum">${l.state === "locked" ? icon("icoLock", "0 0 24 24") : l.n}</span>` +
         `<span class="vchipName">${nameOf(l.id)}</span>` +
@@ -985,7 +983,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
           : prev
             ? `Deliver ${nameOf(prev.id)} first to open this lane.`
             : "This lane is still overgrown.";
-      best = `<div class="vbest locked">${icon("icoLock", "0 0 24 24")}<span>${why}</span></div>`;
+      best = `<div class="vbest locked" tabindex="-1" role="group" aria-labelledby="mapLaneName" aria-describedby="mapReason">${icon("icoLock", "0 0 24 24")}<span id="mapReason">${why}</span></div>`;
       act = `<button class="btn" type="button" id="mapStart" disabled>Locked</button>`;
     }
     panel.innerHTML =
@@ -996,7 +994,10 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       best +
       act;
     const start = panel.querySelector<HTMLButtonElement>("#mapStart");
-    if (start && l.state !== "locked") start.addEventListener("click", () => start_(l.id));
+    if (start && l.state !== "locked") {
+      start.setAttribute("aria-describedby", "mapLaneName");
+      start.addEventListener("click", () => start_(l.id));
+    }
   }
 
   function start_(id: string) {
@@ -1016,6 +1017,16 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
     drawMap();
     renderLanes();
     renderPanel();
+
+    // The chip and SVG marker have both been replaced. Move directly to the new
+    // action, or explain the lock. A disabled button cannot receive focus.
+    const start = view.querySelector<HTMLButtonElement>("#mapStart");
+    if (!start || view.hidden) return;
+    const target = start.disabled ? q("mapPanel").querySelector<HTMLElement>(".vbest.locked")! : start;
+    target.focus({ preventScroll: true });
+    if (target.getBoundingClientRect().top < 8 || start.getBoundingClientRect().bottom > window.innerHeight - 8) {
+      start.scrollIntoView?.({ block: "center" });
+    }
   }
 
   /** Draw the whole view for the current village. */
@@ -1103,8 +1114,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
   q("mapBack").addEventListener("click", back);
 
   function focus() {
-    const chip = [...q("mapLanes").querySelectorAll<HTMLButtonElement>("button")].find((b) => b.dataset.lane === progress.today);
-    (chip ?? q("mapTitle")).focus();
+    q("mapTitle").focus({ preventScroll: true });
   }
 
   function hide() {

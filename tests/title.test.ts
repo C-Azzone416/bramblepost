@@ -55,7 +55,8 @@ describe("title screen", () => {
     expect(visible("titleView")).toBe(false);
     expect(visible("mapView")).toBe(true);
     expect(focusedAndVisible("mapView")).toBe(true);
-    expect(document.activeElement).toBe(document.querySelector('#mapLanes [data-lane="' + ROUTES[0].id + '"]'));
+    expect(document.activeElement).toBe($("mapTitle"));
+    expect(document.querySelector<HTMLElement>('#mapLanes [aria-pressed="true"]')?.dataset.lane).toBe(ROUTES[0].id);
   });
 
   it("a first-time player's New Game resets nothing: mute and reduced motion stay on", () => {
@@ -93,12 +94,13 @@ describe("title screen", () => {
     expect(visible("titleView")).toBe(false);
   });
 
-  it("after Continue, focus moves to the next lane on the map, not into a hidden title", () => {
+  it("Continue focuses the map heading with the next lane selected", () => {
     seed([ROUTES[0].id, ROUTES[1].id]);
     mountApp(root(), ROUTES);
     $("titleContinue").click();
     expect(focusedAndVisible("mapView")).toBe(true);
-    expect(document.activeElement).toBe(document.querySelector('#mapLanes [data-lane="' + ROUTES[2].id + '"]'));
+    expect(document.activeElement).toBe($("mapTitle"));
+    expect(document.querySelector<HTMLElement>('#mapLanes [aria-pressed="true"]')?.dataset.lane).toBe(ROUTES[2].id);
   });
 
   it("skipTitle goes to the map", () => {
@@ -219,7 +221,8 @@ describe("New Game for a returning player", () => {
     for (const k of ALL_KEYS.filter((k) => k !== VERSION_KEY)) expect(localStorage.getItem(k)).toBeNull();
     expect(visible("titleView")).toBe(false);
     expect(visible("mapView")).toBe(true);
-    expect(document.activeElement).toBe(document.querySelector('#mapLanes [data-lane="' + ROUTES[0].id + '"]'));
+    expect(document.activeElement).toBe($("mapTitle"));
+    expect(document.querySelector<HTMLElement>('#mapLanes [aria-pressed="true"]')?.dataset.lane).toBe(ROUTES[0].id);
     expect(document.querySelectorAll("#mapLanes .done, #mapLanes [data-state=done]").length).toBe(0);
   });
 

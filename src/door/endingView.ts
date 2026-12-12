@@ -38,6 +38,7 @@ export function withEnding(inner: AfterRoute, scenes: PlayableEnding[] = ACTIVE_
         save: { read: [] }, // (store: null below: nothing is written to the letters save)
         store: null,
         typeMs: extra.typeMs,
+        focusBackOnRead: false,
         onDone: () => {
           open = null;
           if (cancelled) return;

@@ -1,4 +1,4 @@
-<div class="wrap">
+<div class="wrap" role="main">
   <!-- ===== Route select ===== -->
   <section id="routesView" aria-labelledby="routesTitle">
     <div class="top">
@@ -35,7 +35,7 @@
       <button class="btn ghost" id="toRoutes" type="button"><svg aria-hidden="true"><use href="#icoMap"/></svg>Map</button>
       <div class="title"><small id="routeNum">Spring · Route 1</small><h2 id="routeName">Primrose Lane</h2></div>
       <div class="tea" aria-live="polite">
-        <b>Tea</b><span class="cups" id="cups"></span><span class="count" id="moveCount">0 <span>/ par 2</span></span>
+        <b>Tea</b><span class="cups" id="cups" role="img"></span><span class="count" id="moveCount">0 <span>/ par 2</span></span>
       </div>
       <div class="gustct" id="gust" hidden><b>Gust</b><span class="leaves" id="gustLeaves"></span></div>
     </div>
@@ -44,7 +44,8 @@
       <div class="boardcol">
         <div class="banner" id="banner" aria-live="polite"><span class="dot"></span><span id="bannerText"></span></div>
         <div class="stage">
-          <svg id="board" tabindex="0" role="application" aria-label="Route board. Arrow keys move the cursor, R turns the tile, Shift and an arrow slides its row or column."></svg>
+          <svg id="board" tabindex="0" role="application" aria-label="Route board. Arrow keys move the cursor, Q turns left, R turns right, Shift and an arrow slides a row or column, Z undoes." aria-describedby="tileStatus"></svg>
+          <span id="tileStatus" role="status" aria-atomic="true"></span>
           <div class="toast" id="toast" role="status"></div>
           <div class="finish" id="done" hidden></div>
         </div>

@@ -298,7 +298,7 @@ export function withLetters(inner: AfterRoute, extra: Partial<LetterOptions> = {
         if (cancelled) return;
         const letter = queue.shift();
         if (!letter) return onContinue();
-        open = showLetter({ ...extra, letter, save, onDone: step });
+        open = showLetter({ focusBackOnRead: false, ...extra, letter, save, onDone: step });
       };
       step();
     });

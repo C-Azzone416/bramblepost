@@ -3,7 +3,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ROUTES } from "../src/levels";
-import { apply } from "../src/engine";
+import { SUN, apply } from "../src/engine";
 import { MB, MX, MY, T, TILT, projY } from "../src/ui/draw";
 import { MIN_TARGET_PX, OVERFLOW_PX, hitExtent } from "../src/ui/board";
 import type { GameApi } from "../src/ui/game";
@@ -98,6 +98,7 @@ describe("board pointer input", () => {
     fire("pointerdown", x, y);
     fire("pointerup", x + 2, y + 1);
     expect(state.sel).toBe(c);
+    expect(document.getElementById("tileStatus")!.textContent).toContain(`Row ${Math.floor(c / state.P.w) + 1}, column ${c % state.P.w + 1}`);
     expect(isDeepStrictEqual(state.v, before)).toBe(true);
     expect(isDeepStrictEqual(state.order, order)).toBe(true);
     expect(state.phase).toBe("sort");
@@ -105,6 +106,29 @@ describe("board pointer input", () => {
     expect(state.hist).toHaveLength(0);
     expect(document.getElementById("cups")!.innerHTML === cups).toBe(true);
     expect((document.getElementById("undoBtn") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("rapid touch selection of a house and a sunflower spends no tea and offers no manual turn", () => {
+    const s = bp.G!;
+    const garden = gardenCell();
+    s.v[garden] |= SUN;
+    const before = s.v.slice();
+    const cups = document.getElementById("cups")!.getAttribute("aria-label");
+    for (const cell of [s.P.bld.A, garden, s.P.bld.A, garden]) {
+      const { x, y } = centre(cell);
+      fire("pointerdown", x, y);
+      fire("pointerup", x, y);
+      expect(s.sel).toBe(cell);
+      const description = document.getElementById("tileStatus")!.textContent!;
+      expect(description).toContain(cell === garden ? "Sunflower, turns automatically" : "House");
+      expect(description).not.toContain("Turn left or right");
+      for (const id of ["ccwBtn", "cwBtn"]) expect((document.getElementById(id) as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect(isDeepStrictEqual(s.v, before)).toBe(true);
+    expect(s.moves).toBe(0);
+    expect(s.hist).toHaveLength(0);
+    expect(s.phase).toBe("sort");
+    expect(document.getElementById("cups")!.getAttribute("aria-label")).toBe(cups);
   });
 
   it("a mouse click still turns clockwise even when touch controls were shown", () => {

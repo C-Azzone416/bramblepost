@@ -5,6 +5,7 @@ import "../letters/letters.css";
 import { LOW_TEA_WARNING, canRotate, orderProblem, teapot, type Parcel } from "../engine";
 import { NEIGHBOURS, PARCELS, type Neighbour } from "./cast";
 import type { GameState } from "./game";
+import { selectionText } from "./selection";
 import { $, icon } from "./svg";
 
 export interface SatchelHost {
@@ -45,8 +46,12 @@ export function createSatchel(host: SatchelHost) {
     for (let i = 0; i < cupsTotal; i++) {
       cups += `<svg viewBox="0 0 36 30" aria-hidden="true" style="color:${i < cupsTotal - used ? "#c4452e" : "#d9caa6"}"><use href="#icoCupRim"/></svg>`;
     }
-    $("cups").innerHTML = cups;
-    $("cups").setAttribute("aria-label", `${Math.max(0, cupsTotal - used)} of ${cupsTotal} cups left`);
+    // Keep unrelated live regions quiet when only the cursor moved.
+    const cupCount = `${Math.max(0, cupsTotal - used)} of ${cupsTotal} cups left`;
+    if ($("cups").getAttribute("aria-label") !== cupCount) {
+      $("cups").innerHTML = cups;
+      $("cups").setAttribute("aria-label", cupCount);
+    }
     // the wind's counter: one leaf per move until the next gust, losing one each move (a fresh set right after a gust)
     const wind = L.wind;
     $("gust").hidden = !wind;
@@ -58,7 +63,8 @@ export function createSatchel(host: SatchelHost) {
       $("gustLeaves").setAttribute("role", "img");
       $("gustLeaves").setAttribute("aria-label", left === 1 ? "The next move brings a gust" : `${left} moves until the next gust`);
     }
-    $("moveCount").innerHTML = used + (used === 1 ? " move" : " moves") + ` <span>· par ${L.par}</span>`;
+    const moveCount = used + (used === 1 ? " move" : " moves") + ` <span>· par ${L.par}</span>`;
+    if ($("moveCount").innerHTML !== moveCount) $("moveCount").innerHTML = moveCount;
     // satchel
     const sorting = s.phase === "sort";
     $("satchelState").textContent = sorting ? "Set the order" : s.phase === "done" ? "All delivered" : s.phase === "dry" ? "Out of tea" : "Order locked";
@@ -116,7 +122,8 @@ export function createSatchel(host: SatchelHost) {
     list.querySelectorAll<HTMLButtonElement>("[data-up]").forEach((b) => b.addEventListener("click", () => swap(+b.getAttribute("data-up")!, -1)));
     list.querySelectorAll<HTMLButtonElement>("[data-down]").forEach((b) => b.addEventListener("click", () => swap(+b.getAttribute("data-down")!, 1)));
     const why = orderProblem(L, s.order);
-    $("rulemsg").textContent = sorting && why ? why : "";
+    const warning = sorting && why ? why : "";
+    if ($("rulemsg").textContent !== warning) $("rulemsg").textContent = warning;
     $("lockline").innerHTML = sorting
       ? "The order locks with your first move. Restart is free and lets you re-sort."
       : s.phase === "done"
@@ -152,7 +159,11 @@ export function createSatchel(host: SatchelHost) {
         txt += left === 1 ? " Last cup in the pot!" : " Only 2 cups left in the pot.";
       }
     }
-    $("bannerText").textContent = txt;
+    if ($("bannerText").textContent !== txt) $("bannerText").textContent = txt;
+    if (!s.busy) {
+      const description = selectionText(s);
+      if ($("tileStatus").textContent !== description) $("tileStatus").textContent = description;
+    }
   }
 
   function swap(pos: number, dir: -1 | 1) {

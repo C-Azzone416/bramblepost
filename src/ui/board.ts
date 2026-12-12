@@ -683,12 +683,13 @@ export function createBoard(host: BoardHost) {
 
   const ARROWS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
   document.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!host.G || $("gameView").hidden) return;
     const s = host.G;
     const tag = (e.target as Element | null)?.tagName ?? "";
     const onButton = tag === "BUTTON";
     const k = e.key;
-    if ((k === "z" || k === "Z") && !e.altKey) {
+    if (k === "z" || k === "Z") {
       e.preventDefault();
       host.undo();
       return;

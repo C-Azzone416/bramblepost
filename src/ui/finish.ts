@@ -28,12 +28,13 @@ export function createFinish(host: FinishHost) {
   const g = () => host.g();
   let cancelAfter: (() => void) | null = null;
   let afterRun = 0;
-  let focusTimer: ReturnType<typeof setTimeout> | undefined;
+  let closeCard: (() => void) | null = null;
 
   /** Close whatever the after-route hook has open (a door scene, a letter): the player left or replayed. */
   function cancelAfterRoute() {
     afterRun++;
-    clearTimeout(focusTimer);
+    closeCard?.();
+    closeCard = null;
     const c = cancelAfter;
     cancelAfter = null;
     c?.();
@@ -102,16 +103,28 @@ export function createFinish(host: FinishHost) {
         else host.backToRoutes();
       }),
     );
-    const first = d.querySelector("button");
-    if (first)
-      focusTimer = setTimeout(() => {
-        if (!first.isConnected || d.hidden) return;
-        try {
-          first.focus();
-        } catch {
-          /* ignore */
-        }
-      }, 50);
+    // Only the board is covered. Keep the card's keyboard loop local and leave
+    // visible controls outside the overlay available to pointer users.
+    const board = $("board");
+    const actions = [...d.querySelectorAll("button")];
+    d.onkeydown = (e) => {
+      if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      e.preventDefault();
+      const current = actions.indexOf(d.ownerDocument.activeElement as HTMLButtonElement);
+      const step = e.shiftKey ? -1 : 1;
+      actions[(current + step + actions.length) % actions.length].focus();
+    };
+    actions[0].focus();
+    board.setAttribute("tabindex", "-1");
+    board.setAttribute("inert", "");
+    board.setAttribute("aria-hidden", "true");
+    closeCard = () => {
+      d.onkeydown = null;
+      d.hidden = true;
+      board.setAttribute("tabindex", "0");
+      board.removeAttribute("inert");
+      board.removeAttribute("aria-hidden");
+    };
     host.renderSide();
   }
 

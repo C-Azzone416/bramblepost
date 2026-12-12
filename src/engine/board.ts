@@ -130,7 +130,7 @@ export function edgesAt(P: Board, v: readonly number[], i: number): Edges {
 }
 
 /** Valid straight transitions, including all cells in a completed ice crossing. */
-function transitions(P: Board, v: readonly number[], c: number): number[][] {
+export function transitions(P: Board, v: readonly number[], c: number): number[][] {
   const result: number[][] = [];
   for (const D of DIRS) {
     if (!(edgesAt(P, v, c) & D[0])) continue;

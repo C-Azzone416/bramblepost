@@ -413,6 +413,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   function undo() {
     if (!G || G.busy || !G.hist.length) return;
     const s = G;
+    const fromCard = !$("done").hidden;
     finishFlow.cancelAfterRoute();
     const h = s.hist.pop()!;
     s.v = h.v;
@@ -425,6 +426,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     $("done").hidden = true;
     board.resetPip(s.at);
     render();
+    if (fromCard) $("board").focus();
   }
 
   function restart() {

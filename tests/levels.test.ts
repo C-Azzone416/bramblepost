@@ -13,8 +13,20 @@ describe("routes", () => {
   });
 
   it("keeps the spring route order and pars", () => {
-    const expected = { primrose: 2, millpond: 4, footbridge: 5, hollow: 6, willow: 6, brook: 7, latch: 6, pietin: 6, sealed: 5, lastround: 6 };
+    const expected = { primrose: 2, millpond: 2, footbridge: 3, hollow: 4, willow: 6, brook: 7, latch: 6, pietin: 6, sealed: 5, lastround: 6 };
     expect(SPRING.map((r) => [r.id, r.par])).toEqual(Object.entries(expected));
+  });
+
+  it("introduces turning, sliding, then delivery order on a larger board before any pie deadline", () => {
+    expect(SPRING.slice(0, 5).map((L) => [parse(L).w, parse(L).h])).toEqual([
+      [4, 4], [4, 4], [5, 5], [5, 5], [5, 5],
+    ]);
+    expect(new Set(SPRING[0].solution.moves.map((m) => m.t))).toEqual(new Set(["r"]));
+    expect(new Set(SPRING[1].solution.moves.map((m) => m.t))).toEqual(new Set(["row"]));
+    for (const L of SPRING.slice(0, 6)) {
+      expect(defaultOrder(L), L.id).toEqual(L.solution.order);
+    }
+    expect(SPRING.findIndex((L) => L.parcels.some((p) => p.kind === "pie" && p.limit != null))).toBe(4);
   });
 
   for (const L of ROUTES) {

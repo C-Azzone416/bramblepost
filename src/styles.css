@@ -95,6 +95,13 @@ kbd{font-family:var(--ui);font-weight:600;font-size:12px;background:var(--ink);c
 .banner.warn .dot{background:var(--postal)}
 .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .controls .spacer{flex:1}
+.controls #cwBtn,.touch-turn-label{display:none}
+.controls #cwBtn svg{transform:scaleX(-1)}
+.game[data-touch-controls] .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.game[data-touch-controls] .controls .btn{justify-content:center;min-height:44px;white-space:normal}
+.game[data-touch-controls] .controls #cwBtn{display:inline-flex}
+.game[data-touch-controls] .touch-turn-label{display:inline}
+.game[data-touch-controls] .mouse-turn-label{display:none}
 .toast{position:absolute;z-index:5;left:50%;bottom:16px;transform:translate(-50%,8px);background:rgba(42,43,31,.92);color:#fffaf0;font-family:var(--ui);font-weight:500;font-size:15px;padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 24px);text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
@@ -220,6 +227,10 @@ kbd{font-family:var(--ui);font-weight:600;font-size:12px;background:var(--ink);c
   .boardcol .stage{grid-area:board;padding:2px;border-radius:20px;min-width:0}
   .boardcol .banner{grid-area:banner;min-height:46px;font-size:14px;padding:8px 12px}
   .boardcol .controls{grid-area:controls}
+  /* Keep turns in thumb reach beside the board, even when the satchel needs more height. */
+  .game[data-touch-controls]{grid-template-areas:"board controls" "board satchel" "board banner" ". help"}
+  .game[data-touch-controls] .controls{display:flex;flex-wrap:wrap}
+  .game[data-touch-controls] .controls .btn{flex:1 0 auto;padding-inline:9px}
   /* Height is the viewport minus the header, padding and stage padding; width follows from the viewBox. */
   #board{height:calc(100vh - 74px - env(safe-area-inset-bottom,0px));height:calc(100dvh - 74px - env(safe-area-inset-bottom,0px));width:auto;max-width:100%;max-height:none;margin:0 auto}
   .satchel{padding:10px 12px}

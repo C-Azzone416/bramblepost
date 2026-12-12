@@ -28,10 +28,12 @@ export function createFinish(host: FinishHost) {
   const g = () => host.g();
   let cancelAfter: (() => void) | null = null;
   let afterRun = 0;
+  let focusTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Close whatever the after-route hook has open (a door scene, a letter): the player left or replayed. */
   function cancelAfterRoute() {
     afterRun++;
+    clearTimeout(focusTimer);
     const c = cancelAfter;
     cancelAfter = null;
     c?.();
@@ -102,7 +104,8 @@ export function createFinish(host: FinishHost) {
     );
     const first = d.querySelector("button");
     if (first)
-      setTimeout(() => {
+      focusTimer = setTimeout(() => {
+        if (!first.isConnected || d.hidden) return;
         try {
           first.focus();
         } catch {

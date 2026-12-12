@@ -156,11 +156,15 @@ export function mountApp(root: HTMLElement, routes: Route[], opts: AppOptions = 
   if (returning) title.setProgress(campaignProgress(best));
   if (skipTitle) showMap();
   else title.show();
-  mounted.set(root, () => {
-    game.dispose();
+  const disposeGame = game.dispose;
+  const dispose = () => {
+    if (mounted.get(root) !== dispose) return;
+    mounted.delete(root);
+    disposeGame();
     map.dispose();
     album.dispose();
     welcome?.abort();
-  });
-  return Object.assign(game, { map, title });
+  };
+  mounted.set(root, dispose);
+  return Object.assign(game, { map, title, dispose });
 }

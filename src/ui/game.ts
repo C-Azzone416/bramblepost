@@ -90,7 +90,7 @@ export interface GameApi {
   forgetProgress(): void;
   /** Re-read the bests from storage (after a reset that only half worked), so memory matches what survived. */
   reloadProgress(): void;
-  /** The app is going away: drop the ambient loop's listeners and observers. */
+  /** Permanently release this game and cancel its route, including any pending completion. */
   dispose(): void;
 }
 
@@ -125,6 +125,7 @@ export interface GameOptions {
 
 export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   let G: GameState | null = null;
+  let disposed = false;
   const save: SaveData = loadSave();
 
   /** The current game. Only called where a route is open. */
@@ -180,17 +181,22 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
 
   /** Bumped whenever the game a walk belongs to goes away (leave, restart, open another route); stale delivery callbacks check it. */
   let run = 0;
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
+  let cancelRouteFocus: (() => void) | undefined;
   function endRun() {
     run++;
-    board.cancelWalk();
-    board.stopAmbient();
+    cancelRouteFocus?.();
+    clearTimeout(settleTimer);
+    board.endRun();
   }
 
   function openLevel(i: number, keepScroll = false) {
+    if (disposed) return;
     finishFlow.cancelAfterRoute();
     endRun();
     const L = routes[i];
     const P = parse(L);
+    clearToast();
     G = {
       li: i,
       L,
@@ -215,19 +221,32 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     board.build();
     render();
     if (!keepScroll) scrollTop();
-    const focusRun = run;
-    let focusMoved = false;
-    const onFocus = () => { focusMoved = true; };
-    document.addEventListener("focusin", onFocus);
-    setTimeout(() => {
-      document.removeEventListener("focusin", onFocus);
-      if (focusMoved || run !== focusRun) return;
+    // Let the view paint, but never take focus back after the player moves it,
+    // the route is replaced, or this game is disposed.
+    const target = $("board");
+    const owner = target.ownerDocument;
+    let pending = true;
+    const cancel = () => {
+      if (!pending) return;
+      pending = false;
+      clearTimeout(timer);
+      owner.removeEventListener("focusin", cancel);
+      if (cancelRouteFocus === cancel) cancelRouteFocus = undefined;
+    };
+    const timer = setTimeout(() => {
+      // A callback already queued by the browser must not take focus or clear
+      // a newer route's cleanup after its own focus operation was cancelled.
+      if (!pending) return;
+      cancel();
+      if (!target.isConnected) return;
       try {
-        $("board").focus({ preventScroll: true });
+        target.focus({ preventScroll: true });
       } catch {
         /* ignore */
       }
     }, 30);
+    cancelRouteFocus = cancel;
+    owner.addEventListener("focusin", cancel);
   }
 
   function scrollTop() {
@@ -239,6 +258,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   }
 
   function backToRoutes() {
+    if (disposed) return;
     finishFlow.cancelAfterRoute();
     endRun();
     G = null;
@@ -315,12 +335,12 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     s.busy = true;
     satchel.renderSide();
     const mine = run;
-    setTimeout(() => {
+    settleTimer = setTimeout(() => {
       if (run !== mine || G !== s) return;
       blowIn();
       board.render({ slide: slideAnim(P, gust) });
       board.blow();
-      setTimeout(() => {
+      settleTimer = setTimeout(() => {
         if (run === mine && G === s) settle();
       }, 240);
     }, 260);
@@ -352,7 +372,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
       s.busy = true;
       satchel.renderSide();
       const mine = run;
-      setTimeout(() => run === mine && runDeliveries(chain, 0), reducedMotion() ? 0 : 230);
+      settleTimer = setTimeout(() => run === mine && runDeliveries(chain, 0), reducedMotion() ? 0 : 230);
     } else {
       satchel.renderSide();
       checkTea();
@@ -494,7 +514,12 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
       for (const k of Object.keys(save.best)) delete save.best[k];
     },
     dispose() {
+      if (disposed) return;
+      disposed = true;
+      G = null;
+      clearTimeout(toastTimer);
       endRun();
+      finishFlow.cancelAfterRoute();
       board.dispose();
     },
     reloadProgress() {

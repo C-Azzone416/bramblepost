@@ -1,8 +1,8 @@
 /**
  * Preview tools (#120): a small panel for dev previews that jumps to any season's village map or opens any route.
  *
- * Loaded only from src/main.ts behind `import.meta.env.DEV` with the story pack off, so a production build has
- * none of this and a story-mode dev server (`npm run play`) never shows it. Every jump plays on the scratch save
+ * Loaded only by local non-story dev or the explicit standard-only private-playtest build.
+ * Normal production builds and story mode never show it. Every jump plays on the scratch save
  * (sandbox.ts), so the real save is never written by the panel; "Back to my real save" returns to it.
  */
 import "./preview.css";
@@ -16,7 +16,6 @@ import { NEIGHBOURHOODS, type Season } from "../village/data";
 import { clearSession, hasSnapshot, needsOpenAll, readSession, removeSnapshot, scratchAdapter, seedVillage, snapshot, writeSession, writeSnapshot, type PreviewSession, type SessionStore } from "./sandbox";
 
 export * from "./sandbox";
-export * from "./twists";
 
 export interface PreviewDeps {
   /** The real storage. Default: this browser's localStorage. */
@@ -28,6 +27,8 @@ export interface PreviewDeps {
   reload?: () => void;
   /** Where the panel goes. Default: document.body. */
   host?: HTMLElement;
+  /** More discoverable, phone-friendly controls for the owner-only hosted playtest. */
+  hosted?: boolean;
 }
 
 export interface Preview {
@@ -78,12 +79,12 @@ const MARKUP = `
   <section class="pvPanel" id="pvPanel" hidden aria-labelledby="pvTitle">
     <div class="pvHead"><h2 id="pvTitle">Preview tools</h2><button class="pvClose" id="pvClose" type="button" aria-label="Close preview tools">&times;</button></div>
     <p class="pvStatus" id="pvStatus" role="status"></p>
+    <h3>Open a route</h3>
+    <div class="pvRow"><select id="pvRoute" aria-label="Route"></select><button class="pvBtn" id="pvOpen" type="button">Open</button></div>
     <h3>Village maps</h3>
     <p class="pvNote">Seasons before the one you pick count as finished.</p>
     <div class="pvGrid" id="pvVillages"></div>
     <label class="pvCheck"><input type="checkbox" id="pvOpenAll"> Open every village</label>
-    <h3>Open a route</h3>
-    <div class="pvRow"><select id="pvRoute" aria-label="Route"></select><button class="pvBtn" id="pvOpen" type="button">Open</button></div>
     <div class="pvRow pvFoot"><button class="pvBtn" id="pvReal" type="button">Back to my real save</button><button class="pvBtn" id="pvClear" type="button">Clear scratch save</button></div>
   </section>
 </div>`;
@@ -109,6 +110,15 @@ export function bootPreview(root: HTMLElement, routes: Route[], opts: AppOptions
   host.insertAdjacentHTML("beforeend", MARKUP);
   const box = host.querySelector<HTMLElement>("#pvRoot")!;
   const q = <T extends HTMLElement = HTMLElement>(id: string) => box.querySelector<T>("#" + id)!;
+  if (deps.hosted) {
+    box.classList.add("pvHosted");
+    q("pvToggle").firstChild!.textContent = "Playtest";
+    q("pvTitle").textContent = "Playtest mode";
+    q("pvClose").setAttribute("aria-label", "Close playtest");
+    q("pvBadge").textContent = "test save";
+    q("pvReal").textContent = "Back to regular game";
+    q("pvClear").textContent = "Clear test save";
+  }
 
   /** (Re)start the game on whichever save `state` names. The adapter always follows `state`. */
   function mount(skipTitle: boolean) {
@@ -164,7 +174,9 @@ export function bootPreview(root: HTMLElement, routes: Route[], opts: AppOptions
     q("pvBadge").hidden = !state.scratch;
     q("pvStatus").textContent =
       (notice ? notice + " " : "") +
-      (state.scratch ? "Playing a scratch save. Your real save is untouched." : "Playing your real save. A jump switches to a scratch save first.");
+      (deps.hosted
+        ? state.scratch ? "Playing on a test save. Your regular progress is untouched." : "Jump to any route on a separate test save."
+        : state.scratch ? "Playing a scratch save. Your real save is untouched." : "Playing your real save. A jump switches to a scratch save first.");
     const all = q<HTMLInputElement>("pvOpenAll");
     all.checked = state.scratch && state.openAll;
     all.disabled = !state.scratch;
@@ -211,7 +223,10 @@ export function bootPreview(root: HTMLElement, routes: Route[], opts: AppOptions
     b.dataset.hood = h.id;
     b.innerHTML = `<small>${SEASON_LABEL[h.season]}</small><b></b>`;
     b.querySelector("b")!.textContent = h.name;
-    b.addEventListener("click", () => goToVillage(h.id));
+    b.addEventListener("click", () => {
+      goToVillage(h.id);
+      if (deps.hosted) setOpen(false);
+    });
     villages.appendChild(b);
   }
   const select = q<HTMLSelectElement>("pvRoute");
@@ -243,8 +258,14 @@ export function bootPreview(root: HTMLElement, routes: Route[], opts: AppOptions
     if (e.key === "Escape") (setOpen(false), toggle.focus());
   });
   q("pvOpenAll").addEventListener("change", (e) => setOpenAll((e.target as HTMLInputElement).checked));
-  q("pvOpen").addEventListener("click", () => openRoute(select.value));
-  q("pvReal").addEventListener("click", backToReal);
+  q("pvOpen").addEventListener("click", () => {
+    openRoute(select.value);
+    if (deps.hosted) setOpen(false);
+  });
+  q("pvReal").addEventListener("click", () => {
+    backToReal();
+    if (deps.hosted) (setOpen(false), toggle.focus({ preventScroll: true }));
+  });
   q("pvClear").addEventListener("click", clearScratch);
 
   mount(false);

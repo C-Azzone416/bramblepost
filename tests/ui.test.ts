@@ -63,8 +63,8 @@ beforeAll(async () => {
 });
 
 describe("route list", () => {
-  it("shows a card for every route", () => {
-    expect(document.querySelectorAll("#routeList .rcard")).toHaveLength(ROUTES.length);
+  it("does not preload hidden route cards before opening Help", () => {
+    expect(document.querySelectorAll("#routeList .rcard")).toHaveLength(0);
   });
 });
 

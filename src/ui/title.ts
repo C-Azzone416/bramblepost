@@ -50,7 +50,7 @@ export function continueLabel(p: VillageProgress, hoods: Pick<Neighbourhood, "id
   const lanes = allLanes(p);
   const next = lanes.find((l) => l.id === p.today);
   if (next) return `${cap(next.hood.season)} · Day ${next.n}`;
-  const last = lanes.filter((l) => l.state === "done").pop();
+  const last = lanes.filter((l) => l.hood.state !== "locked" && l.state === "done").pop();
   if (!last) return "Spring · Day 1";
   const season = cap(last.hood.season);
   const slots = hoods.find((h) => h.id === last.hood.id)?.slots.length ?? 0;

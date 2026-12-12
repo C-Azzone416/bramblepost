@@ -9,6 +9,7 @@ import { NEIGHBOURHOODS, postOfficeSpriteOf } from "../village/data";
 import { gateOpen, houseOf } from "./satchel";
 import { createStepout } from "./neighbours";
 import { $, el, seeded } from "./svg";
+import { drawSpringBoardBase, drawSpringGround, drawSpringLandmark, drawSpringTree, drawSpringVerge, drawSpringWater, springArtFor } from "./spring-board-art";
 
 export interface Anim {
   rot?: { i: number; d: number };
@@ -90,9 +91,13 @@ export function createBoard(host: BoardHost) {
     // the tabletop: a soft shadow on the ground, the front edge (the board's thickness), and the grass bed on top
     const gh = P.h * T * TILT; // the grid's height on screen
     el("ellipse", { cx: W / 2, cy: MY + gh + EDGE + 26, rx: P.w * T * 0.54, ry: 20, fill: "#3b2a14", opacity: 0.3, filter: "url(#soft)" }, svg);
-    el("rect", { x: MX - 12, y: MY - 12 + EDGE, width: P.w * T + 24, height: gh + 22, rx: 24, fill: "#4a2f18" }, svg);
-    el("rect", { x: MX - 12, y: MY - 12 + EDGE * 0.45, width: P.w * T + 24, height: gh + 22, rx: 24, fill: "#7f532d" }, svg);
-    el("rect", { x: MX - 12, y: MY - 12, width: P.w * T + 24, height: gh + 22, rx: 24, fill: "#5d7a3a" }, svg);
+    const spring = springArtFor(g().L.id);
+    if (spring) drawSpringBoardBase(svg, P, spring);
+    else {
+      el("rect", { x: MX - 12, y: MY - 12 + EDGE, width: P.w * T + 24, height: gh + 22, rx: 24, fill: "#4a2f18" }, svg);
+      el("rect", { x: MX - 12, y: MY - 12 + EDGE * 0.45, width: P.w * T + 24, height: gh + 22, rx: 24, fill: "#7f532d" }, svg);
+      el("rect", { x: MX - 12, y: MY - 12, width: P.w * T + 24, height: gh + 22, rx: 24, fill: "#5d7a3a" }, svg);
+    }
     // the tile layer: grid space, foreshortened. Its CTM maps pointers back to the flat grid.
     layers.proj = el("g", { id: "boardTilt", transform: TILT_TRANSFORM }, svg);
     const clipG = el("g", { "clip-path": "url(#boardClip)" }, layers.proj);
@@ -183,6 +188,7 @@ export function createBoard(host: BoardHost) {
     const s = g();
     const P = s.P;
     const v = s.v;
+    const spring = springArtFor(s.L.id);
     const reach = reachable(P, v, s.at);
     const lit = new Map<number, { h: boolean; v: boolean }>();
     for (const x of reachableCrossings(P, v, s.at))
@@ -206,26 +212,38 @@ export function createBoard(host: BoardHost) {
       const rnd = seeded(id + 11);
       const alt = (id * 5 + 3) % 3 === 0;
       if (k === "m") {
-        drawGrass(tg, false, alt);
+        if (spring) {
+          drawSpringGround(tg, spring, false, alt);
+          drawSpringVerge(tg, spring, id, false);
+        } else drawGrass(tg, false, alt);
         if (v[i] === BED) drawBed(tg, rnd);
         else {
-          drawFlecks(tg, rnd, v[i] & 15);
+          if (!spring) drawFlecks(tg, rnd, v[i] & 15);
           drawPath(tg, v[i] & 15, reach.has(i));
           if (v[i] & SUN) el("use", { href: "#sunflower", x: -20, y: -20, width: 40, height: 40, class: "sun" }, tg);
         }
       } else if (k === "water") {
-        drawWater(tg, P, i);
+        if (spring) drawSpringWater(tg, P, i, spring);
+        else drawWater(tg, P, i);
       } else if (k === "ice") {
         // a lit crossing: this ice cell is on a completed crossing, and the sheen runs along that crossing's own direction
         drawIce(tg, P, i, rnd, lit.get(i) ?? null);
       } else if (k === "bridge") {
-        drawWater(tg, P, i);
+        if (spring) drawSpringWater(tg, P, i, spring);
+        else drawWater(tg, P, i);
         drawBridge(tg, v[i], reach.has(i));
       } else {
-        drawGrass(tg, true, alt);
-        el("ellipse", { cx: 0, cy: 28, rx: 30, ry: 9, fill: "#efd29c", opacity: 0.85 }, tg);
+        if (spring) {
+          drawSpringGround(tg, spring, true, alt);
+          drawSpringVerge(tg, spring, i, true);
+          if (k === "tree") drawSpringLandmark(tg, spring, i, P.w);
+        } else drawGrass(tg, true, alt);
+        el("ellipse", { cx: 0, cy: 28, rx: 30, ry: 9, fill: spring?.shore ?? "#efd29c", opacity: 0.85 }, tg);
         // standing things: unsquashed, with their feet at the projected spot (rows are drawn back to front, so near overlaps far)
-        if (k === "tree") el("use", { href: "#oak", x: cx - 42, y: sy0 + 78 * TILT - 92, width: 84, height: 92 }, layers.tops);
+        if (k === "tree") {
+          if (spring) drawSpringTree(layers.tops, cx, sy0 + 78 * TILT, spring, i);
+          else el("use", { href: "#oak", x: cx - 42, y: sy0 + 78 * TILT - 92, width: 84, height: 92 }, layers.tops);
+        }
         if (k === "b") drawBuilding(i, cx, sy0);
       }
     }
@@ -524,7 +542,9 @@ export function createBoard(host: BoardHost) {
 
   /* ---------- input: pointer (tap, swipe), keyboard ---------- */
   const board = $("board") as unknown as SVGSVGElement;
-  let drag: { id: number; c: number; x: number; y: number; scale: number } | null = null;
+  const game = $("game");
+  if (window.matchMedia?.("(any-pointer: coarse)").matches) game.dataset.touchControls = "";
+  let drag: { id: number; c: number; x: number; y: number; scale: number; touch: boolean } | null = null;
 
   /**
    * A pointer in flat grid space. The tile layer's own CTM includes the tilt, so inverting it undoes the foreshortening:
@@ -586,10 +606,11 @@ export function createBoard(host: BoardHost) {
   // A tap or swipe that makes a move can reflow the page (the first move locks the satchel, which shrinks the panel above the board).
   // Safari then fires the trailing click at the same page point, which can now be an arrow: swallow that ghost click.
   // Only pointer-generated clicks (detail > 0) are swallowed; keyboard activation of an arrow (detail 0) always goes through.
-  // Any new pointerdown clears this, so a real follow-up tap on an arrow still works.
+  // A board gesture owns its trailing click even if a control is now under the pointer.
+  // A fresh pointerdown on the board or controls permits the user's next click.
   let ghostClickUntil = 0;
-  board.addEventListener("pointerdown", () => (ghostClickUntil = 0), true);
-  board.addEventListener(
+  game.addEventListener("pointerdown", () => { if (!drag) ghostClickUntil = 0; }, true);
+  game.addEventListener(
     "click",
     (e) => {
       if (e.detail > 0 && performance.now() < ghostClickUntil) {
@@ -615,7 +636,7 @@ export function createBoard(host: BoardHost) {
       return;
     }
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    drag = { id: e.pointerId, c, x: e.clientX, y: e.clientY, scale: pt[2] };
+    drag = { id: e.pointerId, c, x: e.clientX, y: e.clientY, scale: pt[2], touch: e.pointerType === "touch" };
     try {
       board.setPointerCapture(e.pointerId);
     } catch {
@@ -641,6 +662,7 @@ export function createBoard(host: BoardHost) {
     if (!host.G) return;
     host.G.sel = d.c;
     if (hit(d, e)) swipeTo(d, e);
+    else if (d.touch) game.dataset.touchControls = ""; // touch selects without spending tea
     else host.tryMove({ t: "r", i: d.c, d: 1 });
     ghostClickUntil = performance.now() + 600;
     endInput();

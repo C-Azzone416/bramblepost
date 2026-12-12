@@ -1,4 +1,3 @@
-import { ACTIVE_ENDING, springEndingRoute } from "../content/active";
 /**
  * The village map: Thistledown between routes. Finished lanes carry a stamp with their best stars,
  * the next lane is open, and later seasons wait under fog. Choosing a lane starts its route.
@@ -13,10 +12,12 @@ import { loadSave } from "../ui/save";
 import { MIN_TARGET_PX } from "../ui/board";
 import { reducedMotion } from "../ui/motion";
 import { LOOK, MAP_PALETTES, type MapPalette } from "./look";
+import { drawOrchardBlossom } from "../ui/spring-board-art";
+import { drawSpringAtlas, drawSpringFootbridges, drawSpringWaters } from "./spring-atlas";
 import { el, icon, seeded, starRow } from "../ui/svg";
 import { BRIDGES, LANES, MAP_H, MAP_W, NEIGHBOURHOODS, PONDS, SEASONS, STREAM, STREAM_RIPPLES, fogAt, postOfficeBounds, postOfficeSpriteOf, reservedSlots, sceneryOf, type Lane, type Season } from "./data";
-import { allLanes, newStamps, villageProgress, type LaneProgress, type NeighbourhoodProgress, type VillageProgress } from "./progress";
-import { endingSeen } from "../door/endingSave";
+import { allLanes, newStamps, type LaneProgress, type NeighbourhoodProgress, type VillageProgress } from "./progress";
+import { campaignProgress, villageEndingRead } from "./campaign";
 import { PIP_SIZE, RING_HALO_W, RING_R, calloutShape, layoutMarkers } from "./pip";
 import { loadVillage, markStamped } from "./save";
 import { loadCurrent, saveCurrent } from "./current";
@@ -74,7 +75,7 @@ const MARKUP = `
       <div><small id="mapSeason">Spring</small><h1 id="mapTitle" tabindex="-1">Thistledown</h1></div>
     </div>
     <div class="vcount">
-      <span title="Stamps">${icon("icoCheckHud", "0 0 28 28")}<b id="mapStamps">0</b><i id="mapStampsOf">/ 5 stamps</i></span>
+      <span title="Stamps">${icon("icoCheckHud", "0 0 28 28")}<b id="mapStamps">0</b><i id="mapStampsOf">/ 0 stamps</i></span>
       <span title="Stars">${icon("rbStarRim", "0 0 48 48")}<b id="mapStars">0</b><i id="mapStarsOf">/ 0 stars</i></span>
     </div>
     <button class="btn ghost" id="mapBack" type="button" hidden></button>
@@ -100,7 +101,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
   const view = q("mapView");
   const svg = q<SVGSVGElement>("villageSvg");
   const index = new Map(routes.map((r, i) => [r.id, i]));
-  let progress = villageProgress({});
+  let progress = campaignProgress({});
   let selected: string | null = null;
   let fresh: string[] = [];
   /** Spring completion also controls the existing path-complete styling. */
@@ -120,11 +121,10 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
   const hoodDone = (i: number) => !!progress.hoods[i]?.lanes.length && progress.hoods[i].lanes.every((l) => l.state === "done");
   const complete = (i: number) => {
     const last = progress.hoods[i]?.lanes.at(-1)?.id;
-    const ending = ACTIVE_ENDING.find((scene) => scene.route === last);
-    return hoodDone(i) && (!ending || endingSeen(undefined, ending.route === springEndingRoute() ? undefined : ending.route));
+    return last !== undefined && hoodDone(i) && villageEndingRead(last);
   };
   const canEnter = (i: number) =>
-    i === 0 || (i > 0 && i < NEIGHBOURHOODS.length && (!!opts.openAll || complete(i - 1)));
+    progress.hoods[i] !== undefined && (!!opts.openAll || progress.hoods[i].state !== "locked");
 
   q("mapHowTo").addEventListener("click", () => opts.onRouteList());
   if (opts.onAlbum) {
@@ -145,7 +145,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
 
   /* ---------- reading progress ---------- */
   function refresh() {
-    progress = villageProgress(loadSave().best);
+    progress = campaignProgress(loadSave().best);
     finished = complete(0);
     const saved = loadCurrent().id;
     current = canEnter(NEIGHBOURHOODS.findIndex((n) => n.id === saved)) ? saved : NEIGHBOURHOODS[0].id;
@@ -216,6 +216,11 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
         w,
       );
     });
+    if (now === "spring") {
+      // A sprout silhouette marks the first regional plate without changing the other wedges.
+      const sprout = el("g", { "data-wheel-motif": "spring-sprout", "aria-hidden": "true", transform: "translate(15 -16)" }, w);
+      el("path", { d: "M0 6Q2-1 1-6M1-1Q-7-1-7-7Q-1-7 1-1M2 0Q4-8 10-8Q9-2 2 0", fill: "none", stroke: "#153f38", "stroke-width": 2.8, "stroke-linecap": "round", "stroke-linejoin": "round" }, sprout);
+    }
     el("circle", { r: 9, fill: LOOK.nodeRim }, w);
   }
 
@@ -237,14 +242,17 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       '<filter id="vDrop" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="3" stdDeviation="3" style="flood-color:var(--shadow);flood-opacity:var(--shadow-a)"/></filter>';
 
     el("rect", { width: MAP_W, height: MAP_H, fill: "url(#vMeadow)", class: "vmeadow-base" }, svg);
-    drawMeadow(palette);
+    if (hoodNow().season === "spring") drawSpringAtlas(svg, palette);
+    else drawMeadow(palette);
     el("rect", { width: MAP_W, height: MAP_H, style: "fill:var(--tint);opacity:var(--tint-a)", "pointer-events": "none" }, svg); // the season's sky tint (none in spring)
+    if (hoodNow().season === "spring") drawSpringWaters(svg);
     if (sceneryOf(hoodNow()).water) drawWater();
     if (sceneryOf(hoodNow()).mere) drawMere();
     if (sceneryOf(hoodNow()).brook) drawBrook();
     if (sceneryOf(hoodNow()).lake) drawLake();
 
     drawLanes();
+    if (hoodNow().season === "spring") drawSpringFootbridges(svg);
     if (sceneryOf(hoodNow()).water) for (const b of BRIDGES) drawBridge(b.x, b.y, b.angle);
     drawTrees();
     drawBuildings();
@@ -647,8 +655,9 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
     const r = seeded(17);
     const g = el("g", { "aria-hidden": "true" }, svg);
     const sc = sceneryOf(hoodNow());
-    const p = MAP_PALETTES[hoodNow().season].tree;
-    for (const [x, y, s] of sc.trees) {
+    const season = hoodNow().season;
+    const p = MAP_PALETTES[season].tree;
+    for (const [index, [x, y, s]] of sc.trees.entries()) {
       if (sc.firs) {
         drawFir(g, x, y, s, p);
         continue;
@@ -662,8 +671,16 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       el("circle", { cx: -8, cy: -18, r: 23, fill: p.foliage[2] }, t);
       el("circle", { cx: 11, cy: -12, r: 18, fill: p.foliage[2] }, t);
       el("circle", { cx: -13, cy: -26, r: 9, fill: p.foliage[3], opacity: 0.85 }, t);
-      if (r() < 0.65) [[-15, -4], [9, -22], [17, 5]].forEach(([a, b], i) =>
-        el("circle", { cx: a, cy: b, r: hoodNow().season === "spring" ? 4.5 : 3.5, fill: p.accents[i % 2], class: "vtree-accent" }, t));
+      if (season === "spring") {
+        t.setAttribute("data-spring-border-tree", "");
+        if (index % 3 !== 1) {
+          const twig = el("g", { transform: `scale(${index % 2 ? -1 : 1} 1)` }, t);
+          el("path", { d: "M0 18Q2 6 11-1L17-10M10 1L18 0", fill: "none", stroke: p.trunk, "stroke-width": 3.6, "stroke-linecap": "round", "stroke-linejoin": "round" }, twig);
+          drawOrchardBlossom(twig, 18, -11, 1.54, 11);
+          drawOrchardBlossom(twig, 21, 0, 1.02, -15);
+        }
+      } else if (r() < 0.65) [[-15, -4], [9, -22], [17, 5]].forEach(([a, b], i) =>
+        el("circle", { cx: a, cy: b, r: 3.5, fill: p.accents[i % 2], class: "vtree-accent" }, t));
     }
     const { sunflowers, turnHints } = sc;
     for (const [x, y, k] of sunflowers ?? []) drawSunflower(g, x, y, k);
@@ -976,7 +993,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
       best = `<div class="vbest"><span>Not delivered yet · par ${L.par}</span></div>`;
       act = `<button class="btn red" type="button" id="mapStart">Start route</button>`;
     } else {
-      const prev = l.n > 1 ? l.hood.lanes[l.n - 2] : undefined;
+      const prev = l.hood.lanes.slice(0, l.n - 1).find((lane) => lane.state !== "done");
       const why =
         l.hood.state !== "open"
           ? `This lane opens in ${SEASON_LABEL[l.hood.season].toLowerCase()}.`
@@ -1074,7 +1091,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
     }
     if (token !== run || view.hidden) return; // the player left the map, reset or went back meanwhile
     entering = false;
-    progress = villageProgress(loadSave().best);
+    progress = campaignProgress(loadSave().best);
     if (!canEnter(i)) {
       paint(); // the unlock is gone: show the map as it now stands
       return;

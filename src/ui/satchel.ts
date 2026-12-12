@@ -125,7 +125,8 @@ export function createSatchel(host: SatchelHost) {
     // controls
     $<HTMLButtonElement>("undoBtn").disabled = !s.hist.length || s.busy;
     $<HTMLButtonElement>("restartBtn").disabled = s.busy;
-    $<HTMLButtonElement>("ccwBtn").disabled = s.busy || s.sel < 0 || s.phase === "done" || s.phase === "dry" || !canRotate(s.P, s.v, s.sel);
+    const turnDisabled = s.busy || s.sel < 0 || s.phase === "done" || s.phase === "dry" || !canRotate(s.P, s.v, s.sel);
+    for (const id of ["ccwBtn", "cwBtn"]) $<HTMLButtonElement>(id).disabled = turnDisabled;
     // banner
     const b = $("banner");
     let txt: string;

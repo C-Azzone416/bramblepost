@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-/** The board's one input path: Pointer Events for taps and swipes (what a finger sends), and the Turn back button. */
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { ROUTES } from "../src/levels";
+/** The board's one input path: Pointer Events for taps and swipes (what a finger sends), and the two turn buttons. */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ROUTES, type Route } from "../src/levels";
+import { apply } from "../src/engine";
 import { MB, MX, MY, T, TILT, projY } from "../src/ui/draw";
 import { MIN_TARGET_PX, OVERFLOW_PX, hitExtent } from "../src/ui/board";
 import type { GameApi } from "../src/ui/game";
@@ -22,6 +23,16 @@ if (typeof (globalThis as { PointerEvent?: unknown }).PointerEvent === "undefine
   (window as unknown as { PointerEvent: unknown }).PointerEvent = PointerEventPoly;
 }
 
+// A representative board with turnable lanes in both axes and on both far and near rows.
+// Keep these input-geometry checks independent of the campaign tutorial’s deliberately sparse board.
+const gestureFixture: Route = {
+  ...ROUTES[0],
+  grid: ["NW NW NW EW NS", "NS P SW EW NE", "NES NSW T NW NE", "ES EW NE A EW", "B * NW ESW NW"],
+  solution: {
+    order: [0, 1],
+    moves: [{ t: "r", i: 16, d: 1 }, { t: "row", y: 3, d: -1 }],
+  },
+};
 let bp: GameApi;
 let board: SVGSVGElement;
 type Mat = { a: number; d: number; e: number; f: number };
@@ -43,7 +54,7 @@ beforeAll(() => {
   window.scrollTo = () => {};
   const root = document.createElement("div");
   document.body.appendChild(root);
-  bp = mountApp(root, ROUTES);
+  bp = mountApp(root, [gestureFixture, ...ROUTES.slice(1)]);
   board = document.getElementById("board") as unknown as SVGSVGElement;
   // jsdom has no SVG geometry: the root svg and the #boardTilt group get distinct matrices, as in a browser.
   (SVGElement.prototype as unknown as { getScreenCTM: (this: Element) => unknown }).getScreenCTM = function (this: Element) {
@@ -60,6 +71,7 @@ beforeAll(() => {
   board.setPointerCapture = () => {};
   board.releasePointerCapture = () => {};
 });
+afterAll(() => bp?.dispose());
 beforeEach(async () => {
   Object.assign(ctm, { a: 1, d: 1, e: 0, f: 0 });
   tiltOn = false;
@@ -85,12 +97,31 @@ function gardenCell() {
 }
 
 describe("board pointer input", () => {
-  it("a tap turns the tile one quarter turn and selects it", () => {
+  it("touch selects for free without changing the board, satchel, tea, or undo history", () => {
     const c = gardenCell();
-    const before = bp.G!.v[c];
+    const state = bp.G!;
+    const before = state.v.slice();
+    const order = state.order.slice();
+    const cups = document.getElementById("cups")!.innerHTML;
     const { x, y } = centre(c);
     fire("pointerdown", x, y);
     fire("pointerup", x + 2, y + 1);
+    expect(state.sel).toBe(c);
+    expect(state.v).toEqual(before);
+    expect(state.order).toEqual(order);
+    expect(state.phase).toBe("sort");
+    expect(state.moves).toBe(0);
+    expect(state.hist).toHaveLength(0);
+    expect(document.getElementById("cups")!.innerHTML).toBe(cups);
+    expect((document.getElementById("undoBtn") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a mouse click still turns clockwise even when touch controls were shown", () => {
+    const c = gardenCell();
+    const before = bp.G!.v[c];
+    const { x, y } = centre(c);
+    fire("pointerdown", x, y, { pointerType: "mouse" });
+    fire("pointerup", x, y, { pointerType: "mouse" });
     expect(bp.G!.moves).toBe(1);
     expect(bp.G!.sel).toBe(c);
     expect(bp.G!.v[c]).not.toBe(before);
@@ -146,16 +177,21 @@ describe("board pointer input", () => {
     expect(bp.G!.moves).toBe(1);
   });
 
-  it("the Turn back button works without a pointer", () => {
+  it.each([["ccwBtn", -1], ["cwBtn", 1]] as const)("%s commits one turn in the chosen direction", (id, d) => {
+    const state = bp.G!;
     const c = gardenCell();
     const { x, y } = centre(c);
+    const expected = apply(state.P, state.v, { t: "r", i: c, d });
+    const btn = document.getElementById(id) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
     fire("pointerdown", x, y);
-    fire("pointerup", x, y); // a tap selects the tile and turns it
-    expect(bp.G!.moves).toBe(1);
-    const btn = document.getElementById("ccwBtn") as HTMLButtonElement;
+    fire("pointerup", x, y);
+    expect(state.moves).toBe(0);
     expect(btn.disabled).toBe(false);
     btn.click();
-    expect(bp.G!.moves).toBe(2);
+    expect(state.moves).toBe(1);
+    expect(state.sel).toBe(c);
+    expect(state.v).toEqual(expected);
   });
 
   it("ignores a second pointer while one is active", () => {
@@ -173,7 +209,7 @@ describe("board pointer input", () => {
     fire("pointermove", B.x, B.y, { pointerId: 2 });
     expect(bp.G!.moves).toBe(0);
     fire("pointerup", A.x, A.y, { pointerId: 1 });
-    expect(bp.G!.moves).toBe(1);
+    expect(bp.G!.moves).toBe(0);
     expect(bp.G!.sel).toBe(a);
     expect(bp.G!.v[b]).toBe(beforeB);
   });
@@ -185,9 +221,10 @@ describe("board pointer input", () => {
     fire("pointerup", x, y);
     expect(bp.G!.moves).toBe(0);
     // and the board takes a fresh gesture afterwards
+    expect(bp.G!.sel).toBe(-1);
     fire("pointerdown", x, y);
     fire("pointerup", x, y);
-    expect(bp.G!.moves).toBe(1);
+    expect(bp.G!.sel).toBe(gardenCell());
   });
 
   it("a gesture that starts while Pip is busy never produces a move", () => {
@@ -200,7 +237,8 @@ describe("board pointer input", () => {
     expect(bp.G!.moves).toBe(0);
     fire("pointerdown", x, y); // the next gesture, with Pip idle, works
     fire("pointerup", x, y);
-    expect(bp.G!.moves).toBe(1);
+    expect(bp.G!.moves).toBe(0);
+    expect(bp.G!.sel).toBe(gardenCell());
   });
 
   it("the board opts out of browser gestures", async () => {
@@ -245,7 +283,7 @@ describe("slide arrow hit targets", () => {
     window.dispatchEvent(new Event("resize"));
   });
 
-  it("a tap on the outer tile edge turns the tile, not an arrow", () => {
+  it("a tap on the outer tile edge selects the tile, not an arrow", () => {
     const s = bp.G!;
     // jsdom has no hit testing: assert no arrow rect, at any scale, reaches into the grid box.
     for (const scale of [0.45, 1]) {
@@ -268,14 +306,15 @@ describe("slide arrow hit targets", () => {
     }
     ctm.a = 1;
     window.dispatchEvent(new Event("resize"));
-    // and a tap on the first tile's outer edge, the spot an arrow used to cover, turns the tile
+    // and a tap on the first tile's outer edge, the spot an arrow used to cover, selects the tile
     const col0 = Array.from({ length: s.P.h }, (_, y) => y * s.P.w).find((i) => s.P.kind[i] === "m");
     if (col0 !== undefined) {
       const y = projY(MY + Math.floor(col0 / s.P.w) * T + T / 2); // client y is the projected y (root scale 1, no offset)
       tiltOn = true;
       fire("pointerdown", MX + 2, y);
       fire("pointerup", MX + 2, y);
-      expect(bp.G!.moves).toBe(1);
+      expect(bp.G!.moves).toBe(0);
+      expect(bp.G!.sel).toBe(col0);
     }
   });
 });
@@ -286,33 +325,48 @@ describe("trailing click after a touch move", () => {
     const arrows = document.querySelectorAll<SVGGElement>(".hdl");
     arrows[0].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail }));
   };
-  const tapTile = () => {
+  const swipeTile = () => {
     const { x, y } = centre(gardenCell());
     fire("pointerdown", x, y);
-    fire("pointerup", x + 2, y + 1);
+    fire("pointermove", x + 78, y + 1);
+    fire("pointerup", x + 78, y + 1);
   };
 
   it("a trailing synthetic click (detail 1) within 600ms does not make a second move", () => {
-    tapTile();
+    swipeTile();
     expect(bp.G!.moves).toBe(1);
     bp.G!.busy = false; // Pip has stopped walking; only the click remains
     arrowClick(1);
     expect(bp.G!.moves).toBe(1);
   });
 
+  it("a trailing board click cannot turn a tile, but a fresh tap on the turn button can", () => {
+    const { x, y } = centre(gardenCell());
+    fire("pointerdown", x, y);
+    fire("pointerup", x, y);
+    const turn = document.getElementById("cwBtn") as HTMLButtonElement;
+    const click = () => turn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    expect(turn.disabled).toBe(false);
+    click();
+    expect(bp.G!.moves).toBe(0);
+    turn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 2, pointerType: "touch" }));
+    click();
+    expect(bp.G!.moves).toBe(1);
+  });
+
   it("a keyboard-style click (detail 0) on an arrow within the window still makes a move", () => {
-    tapTile();
+    swipeTile();
     expect(bp.G!.moves).toBe(1);
     bp.G!.busy = false;
     arrowClick(0);
     expect(bp.G!.moves).toBe(2);
   });
 
-  it("a fresh pointerdown/up tap within the window still works", () => {
-    tapTile();
+  it("a fresh swipe within the window still works", () => {
+    swipeTile();
     expect(bp.G!.moves).toBe(1);
     bp.G!.busy = false;
-    tapTile();
+    swipeTile();
     expect(bp.G!.moves).toBe(2);
   });
 });
@@ -347,7 +401,7 @@ describe("tilted board", () => {
     expect(vb[3]).toBeLessThan(MY + bp.G!.P.h * T + MB); // shorter than the flat board
   });
 
-  it("a tap turns the tile under the finger on the far row and on the near row", () => {
+  it("a tap selects the tile under the finger on the far row and on the near row", () => {
     for (const scale of [0.5, 0.9]) {
       const { far, near } = farAndNear();
       expect(Math.floor(far / bp.G!.P.w)).toBeLessThan(Math.floor(near / bp.G!.P.w));
@@ -358,15 +412,14 @@ describe("tilted board", () => {
         const { x, y } = cellCentre(c);
         fire("pointerdown", x, y);
         fire("pointerup", x + 1, y + 1);
-        expect(bp.G!.moves).toBe(1);
+        expect(bp.G!.moves).toBe(0);
         expect(bp.G!.sel).toBe(c);
-        const changed = bp.G!.v.map((v, i) => (v !== before[i] ? i : -1)).filter((i) => i >= 0);
-        expect(changed).toEqual([c]);
+        expect(bp.G!.v).toEqual(before);
       }
     }
   });
 
-  it("a tap in the front-edge band, below the grid, turns nothing", () => {
+  it("a tap in the front-edge band, below the grid, selects nothing", () => {
     tilt(0.5);
     const s = bp.G!;
     // A movable cell as low on the board as possible; its column's x is used for both probes.
@@ -374,17 +427,18 @@ describe("tilted board", () => {
     const low = movable[movable.length - 1];
     const x = MX + (low % s.P.w) * T + T / 2;
     const gridBottom = MY + s.P.h * T * TILT; // the grid's lower edge as drawn (projected once)
-    // Just inside the grid, over the lowest row of that column: a tap here turns a tile.
+    // Just inside the grid, over the lowest row of that column: a tap here selects a tile.
     const inside = onScreen(x, Math.min(gridBottom - 4, projY(MY + Math.floor(low / s.P.w) * T + T / 2)));
     fire("pointerdown", inside.x, inside.y);
     fire("pointerup", inside.x, inside.y);
-    expect(bp.G!.moves).toBe(1);
+    expect(bp.G!.sel).toBe(low);
     bp.openLevel(0);
     tilt(0.5);
     // Same x, in the front-edge band below the grid: already-projected y, through the root matrix only.
     const edge = onScreen(x, gridBottom + 8);
     fire("pointerdown", edge.x, edge.y);
     fire("pointerup", edge.x, edge.y);
+    expect(bp.G!.sel).toBe(-1);
     expect(bp.G!.moves).toBe(0);
   });
 
@@ -430,7 +484,8 @@ describe("tilted board", () => {
     }
     fire("pointerdown", x, y); // the board takes a fresh gesture afterwards
     fire("pointerup", x, y);
-    expect(bp.G!.moves).toBe(1);
+    expect(bp.G!.sel).toBe(farAndNear().near);
+    expect(bp.G!.moves).toBe(0);
   });
 
   it("swipe direction is decided in board space: a diagonal that is shorter on screen vertically still counts as vertical", () => {

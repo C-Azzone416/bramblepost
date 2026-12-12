@@ -17,6 +17,7 @@ import { NEIGHBOURHOODS } from "../src/village/data";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const $ = (id: string) => document.getElementById(id)!;
+let root: HTMLElement;
 let bp: App;
 const G = () => bp.G!;
 
@@ -55,7 +56,7 @@ beforeAll(async () => {
   // Vitest stubs out CSS imports, so read the stylesheet straight from disk.
   style.textContent = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
   document.head.appendChild(style);
-  const root = document.createElement("div");
+  root = document.createElement("div");
   document.body.appendChild(root);
   const errors: unknown[] = [];
   window.addEventListener("error", (e) => errors.push(e.error));
@@ -182,6 +183,7 @@ describe("Mill Pond rules", () => {
   });
 
   it("an empty pot shows the gentle out-of-tea card", async () => {
+    bp.openLevel(li);
     const pot = teapot(L.par);
     await wasteTo(pot);
     await sleep(100);
@@ -198,7 +200,9 @@ describe("Mill Pond rules", () => {
   });
 
   it("moves are blocked on an empty pot, and Undo steps back one cup", async () => {
+    bp.openLevel(li);
     const pot = teapot(L.par);
+    await wasteTo(pot);
     await play({ t: "r", i: 0, d: 1 });
     expect(G().moves).toBe(pot);
     (document.querySelector('#done [data-act="undo"]') as HTMLButtonElement).click();
@@ -228,9 +232,26 @@ describe("Mill Pond rules", () => {
     expect($("done").hidden).toBe(true);
   });
 
-  it("nothing is saved for a round that ran dry", () => {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY)!);
-    expect(saved.best[L.id]).toEqual({ stars: 3, moves: L.par });
+  it.each(["fresh", "returning"])("nothing is saved for a round that ran dry (%s)", async (player) => {
+    // Keep this case independent of both the campaign replays and the other dry-round tests.
+    const prior = localStorage.getItem(SAVE_KEY);
+    const seeded = player === "fresh" ? null : JSON.stringify({ best: { [L.id]: { stars: 3, moves: L.par } } });
+    const setScores = (raw: string | null) => raw === null ? localStorage.removeItem(SAVE_KEY) : localStorage.setItem(SAVE_KEY, raw);
+    try {
+      setScores(seeded);
+      bp = mountApp(root, ROUTES);
+      bp.openLevel(li);
+      await wasteTo(teapot(L.par));
+      expect(G().phase).toBe("dry");
+      expect($("done").hidden).toBe(false);
+      expect(localStorage.getItem(SAVE_KEY) === seeded).toBe(true);
+      bp = mountApp(root, ROUTES);
+      expect(localStorage.getItem(SAVE_KEY) === seeded).toBe(true);
+      expect($("titleContinue").hidden).toBe(player === "fresh");
+    } finally {
+      setScores(prior);
+      bp = mountApp(root, ROUTES);
+    }
   });
 });
 

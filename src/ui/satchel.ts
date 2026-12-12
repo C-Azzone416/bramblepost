@@ -81,6 +81,7 @@ export function createSatchel(host: SatchelHost) {
       let rule = "";
       if (p.kind === "pie" && p.limit != null) {
         if (delivered) rule = s.got[pk] <= p.limit ? '<em class="ok">Arrived warm</em>' : "<em>Arrived cold</em>";
+        else if (s.busy && s.moves === p.limit) rule = "<em>Checking delivery…</em>";
         else if (s.moves === 0) rule = `<em>Cools after move ${p.limit}</em>`;
         else {
           const warm = p.limit - s.moves;
@@ -142,6 +143,8 @@ export function createSatchel(host: SatchelHost) {
     else if (s.phase === "dry") {
       b.className = "banner warn";
       txt = "The teapot is empty. Restart the route, or undo a move to try another way.";
+    } else if (used >= cupsTotal) {
+      txt = s.busy ? "Last cup used. Checking deliveries…" : "The teapot is empty.";
     } else if (sorting && why) {
       b.className = "banner warn";
       txt = why;
@@ -156,7 +159,7 @@ export function createSatchel(host: SatchelHost) {
       const left = cupsTotal - s.moves;
       if (left <= LOW_TEA_WARNING) {
         b.className = "banner warn";
-        txt += left === 1 ? " Last cup in the pot!" : " Only 2 cups left in the pot.";
+        txt += left === 1 ? " Last cup in the pot!" : ` Only ${left} cups left in the pot.`;
       }
     }
     if ($("bannerText").textContent !== txt) $("bannerText").textContent = txt;

@@ -13,11 +13,11 @@ import { isReturning, mountTitle, type Title, type TitleOptions } from "./title"
 import { loadSave } from "./save";
 import { resetProgress } from "../save";
 import { NEIGHBOURHOODS } from "../village/data";
-import { villageProgress } from "../village/progress";
+import { campaignProgress } from "../village/campaign";
 
 export type App = GameApi & { readonly map: VillageMap; readonly title: Title };
 
-export interface AppOptions extends Omit<GameOptions, "onLeave">, Pick<TitleOptions, "onAlbum" | "onSettings"> {
+export interface AppOptions extends Omit<GameOptions, "onLeave" | "canPlay">, Pick<TitleOptions, "onAlbum" | "onSettings"> {
   /** Go straight to the map even for a returning player (default false). */
   skipTitle?: boolean;
   /** Called before a new village's map shows (the welcome intro hook, #61). Default: nothing. */
@@ -47,14 +47,24 @@ export function mountApp(root: HTMLElement, routes: Route[], opts: AppOptions = 
     map.show();
     map.focus();
   };
-  const game = startGame(routes, { ...gameOpts, onLeave: showMap });
+  const game = startGame(routes, {
+    ...gameOpts,
+    onLeave: showMap,
+    // The Help list and the finish card stay within this village's playable lanes.
+    // Moving to a different village goes through the map, even after its unlock.
+    canPlay: (id, best) => {
+      const hood = campaignProgress(best).hoods.find((h) => h.id === map.village);
+      return !!hood && (hood.state !== "locked" || !!openAll) &&
+        hood.lanes.some((l) => l.id === id && l.state !== "locked");
+    },
+  });
   const map: VillageMap = mountVillage(wrap, routes, {
     onStart: (i) => game.openLevel(i),
     onEnterVillage,
     openAll,
     onRouteList: () => {
       map.hide();
-      $("routesView").hidden = false;
+      game.showHelp();
     },
     onAlbum: () => (map.hide(), album.open($("mapAlbum"), () => map.show())),
     onSettings: () => openSettings(map.hide, map.show, "mapSettings"),
@@ -111,7 +121,7 @@ export function mountApp(root: HTMLElement, routes: Route[], opts: AppOptions = 
     const best = loadSave().best;
     const returning = isReturning(best);
     title.setReturning(returning);
-    if (returning) title.setProgress(villageProgress(best));
+    if (returning) title.setProgress(campaignProgress(best));
     reloadMuted();
     applyMotion(loadReduceMotion());
     map.reload();
@@ -137,12 +147,13 @@ export function mountApp(root: HTMLElement, routes: Route[], opts: AppOptions = 
   $("toMap").addEventListener("click", () => {
     $("routesView").hidden = true;
     showMap();
+    $("mapHowTo").focus();
   });
   $("routesView").hidden = true;
   const best = loadSave().best;
   const returning = isReturning(best);
   title.setReturning(returning);
-  if (returning) title.setProgress(villageProgress(best));
+  if (returning) title.setProgress(campaignProgress(best));
   if (skipTitle) showMap();
   else title.show();
   mounted.set(root, () => {

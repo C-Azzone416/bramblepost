@@ -18,6 +18,7 @@ export interface FinishHost {
   clearToast(): void;
   renderSide(): void;
   openLevel(i: number): void;
+  canPlay(i: number): boolean;
   restart(): void;
   undo(): void;
   backToRoutes(): void;
@@ -55,17 +56,18 @@ export function createFinish(host: FinishHost) {
           : n === 2
             ? `Tidy work, just a couple over par. Par is ${L.par} moves for three stars.`
             : `Delivered before the pot ran dry. Par is ${L.par} moves, so a different order or a cleverer slide could save some tea.`;
-    const last = s.li === host.routes.length - 1;
+    const canGoNext = host.canPlay(s.li + 1);
+    const back = host.opts.onLeave ? "Village map" : "All routes";
     const d = $("done");
     d.innerHTML =
       `<div class="dcard" role="dialog" aria-labelledby="doneTitle"><small>Route complete</small><h3 id="doneTitle">${L.name}</h3>` +
       `<div class="big" aria-label="${n} of 3 stars">${starRow(n)}</div><p><b style="color:#fffaf0">${line}</b></p><p style="margin-top:6px">${why}</p>` +
       '<div class="acts">' +
-      (last
-        ? '<button class="btn red" type="button" data-act="routes">All routes</button>'
-        : '<button class="btn red" type="button" data-act="next">Next route</button>') +
+      (canGoNext
+        ? '<button class="btn red" type="button" data-act="next">Next route</button>'
+        : `<button class="btn red" type="button" data-act="routes">${back}</button>`) +
       `<button class="btn ghost" type="button" data-act="replay">${n < 3 ? "Try for three stars" : "Play again"}</button>` +
-      (last ? "" : '<button class="btn ghost" type="button" data-act="routes">All routes</button>') +
+      (canGoNext ? `<button class="btn ghost" type="button" data-act="routes">${back}</button>` : "") +
       "</div></div>";
     host.clearToast();
     // The card stays hidden while an after-route scene plays, then shows on Continue.
@@ -88,7 +90,11 @@ export function createFinish(host: FinishHost) {
     d.querySelectorAll("button").forEach((b) =>
       b.addEventListener("click", () => {
         const a = b.getAttribute("data-act");
-        if (a === "next") host.openLevel(g().li + 1);
+        if (a === "next") {
+          const next = g().li + 1;
+          if (host.canPlay(next)) host.openLevel(next);
+          else host.backToRoutes();
+        }
         else if (a === "replay") host.restart();
         else if (a === "undo") host.undo();
         else host.backToRoutes();
@@ -120,7 +126,7 @@ export function createFinish(host: FinishHost) {
       `<p style="margin-top:6px">Nobody can sort post on an empty pot. Pip is popping home to brew a fresh one, and then he will start the ${s.L.name} round again from the post office.</p>` +
       '<div class="acts"><button class="btn red" type="button" data-act="replay">Restart route</button>' +
       '<button class="btn ghost" type="button" data-act="undo">Undo last move</button>' +
-      '<button class="btn ghost" type="button" data-act="routes">All routes</button></div></div>';
+      `<button class="btn ghost" type="button" data-act="routes">${host.opts.onLeave ? "Village map" : "All routes"}</button></div></div>`;
     showCard(d);
   }
 

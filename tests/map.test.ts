@@ -180,23 +180,22 @@ describe("village map", () => {
     expect(JSON.parse(localStorage.getItem(VILLAGE_KEY)!).stamped).toEqual(["primrose"]);
   });
 
-  it("stamping the last spring lane points to summer", () => {
+  it("stamping the last spring lane still leaves summer gated until the close is seen", () => {
     const best = Object.fromEntries(ROUTES.map((r) => [r.id, { stars: 2, moves: r.par + 1 }]));
     localStorage.setItem(SAVE_KEY, JSON.stringify({ best }));
     localStorage.setItem(VILLAGE_KEY, JSON.stringify({ stamped: ROUTES.slice(0, 4).map((r) => r.id) }));
     mount();
     expect(chipStates()).toEqual(Array(ROUTES.length).fill("done"));
-    expect($("mapNews").textContent).toBe("6 stamps added. Summer route 1 is open.");
+    expect($("mapNews").textContent).toBe("All stamps saved. Replay the last route to finish this season.");
     expect(document.querySelector("#villageSvg .vtoday")).toBeNull();
     expect(app.map.selected).toBe(ROUTES[ROUTES.length - 1].id);
-    expect(startBtn().textContent).toBe("Try for three stars");
+    expect(startBtn().textContent).toBe("Replay to finish season");
     expect(document.querySelector('#villageSvg .vhood[data-hood="hollowmere"]')!.textContent).toMatch(/Opens in summer/);
     // finishing spring brings summer on; Thistledown's map still names only Hollowmere
     expect(document.querySelectorAll("#villageSvg .vhood")).toHaveLength(1);
     expect([...document.querySelectorAll("#mapSeasons .vseason")].map((s) => s.className)).toEqual([
       "vseason spring open",
-      "vseason summer open",
-      "vseason autumn locked",
+      "vseason summer locked",
     ]);
     expect(document.querySelectorAll("#villageSvg .vreserved")).toHaveLength(spring.slots.length - spring.routes.length);
   });

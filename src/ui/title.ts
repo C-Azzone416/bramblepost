@@ -48,9 +48,11 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
  */
 export function continueLabel(p: VillageProgress, hoods: Pick<Neighbourhood, "id" | "slots">[] = NEIGHBOURHOODS): string {
   const lanes = allLanes(p);
+  const pending = lanes.find((l) => l.id === p.pending);
+  if (pending) return `${cap(pending.hood.season)} · Replay Day ${pending.n}`;
   const next = lanes.find((l) => l.id === p.today);
   if (next) return `${cap(next.hood.season)} · Day ${next.n}`;
-  const last = lanes.filter((l) => l.state === "done").pop();
+  const last = lanes.filter((l) => l.hood.state !== "locked" && l.state === "done").pop();
   if (!last) return "Spring · Day 1";
   const season = cap(last.hood.season);
   const slots = hoods.find((h) => h.id === last.hood.id)?.slots.length ?? 0;

@@ -101,19 +101,34 @@ describe("board accessibility", () => {
     }
   });
 
+  it("keeps the focused turn button enabled across ordinary moves", () => {
+    key("ArrowRight");
+    const button = get("cwBtn");
+    button.focus();
+    const observer = new MutationObserver(() => {});
+    observer.observe(button, { attributes: true, attributeFilter: ["disabled"] });
+    for (let moves = 1; moves <= 2; moves++) {
+      button.click();
+      expect(app.G!.moves).toBe(moves);
+      expect(observer.takeRecords().length).toBe(0);
+      expect(document.activeElement === button).toBe(true);
+    }
+    observer.disconnect();
+  });
+
   function verifyCard() {
     const actions = Array.from(get("done").querySelectorAll("button"));
-    expect(document.activeElement).toBe(actions[0]);
+    expect(document.activeElement === actions[0]).toBe(true);
     expect(get("board").getAttribute("aria-hidden")).toBe("true");
     expect(get("board").hasAttribute("inert")).toBe(true);
     expect(get("board").tabIndex).toBe(-1);
     for (const action of [...actions].reverse()) {
       expect(key("Tab", { shiftKey: true })).toBe(true);
-      expect(document.activeElement).toBe(action);
+      expect(document.activeElement === action).toBe(true);
     }
     for (const action of [...actions.slice(1), actions[0]]) {
       expect(key("Tab")).toBe(true);
-      expect(document.activeElement).toBe(action);
+      expect(document.activeElement === action).toBe(true);
     }
   }
 
@@ -122,7 +137,7 @@ describe("board accessibility", () => {
     expect(get("board").hasAttribute("aria-hidden")).toBe(false);
     expect(get("board").hasAttribute("inert")).toBe(false);
     expect(get("board").tabIndex).toBe(0);
-    expect(document.activeElement).toBe(get("board"));
+    expect(document.activeElement === get("board")).toBe(true);
   }
 
   it("cycles the out-of-tea actions and restores board focus on undo", () => {

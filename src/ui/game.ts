@@ -316,14 +316,10 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     // every sunflower has just turned a quarter by itself: the board swings it round
     const sun = s.v.map((x, i) => (P.kind[i] === "m" && x & SUN ? i : -1)).filter((i) => i >= 0);
     if (sun.length) anim.sun = sun;
-    // The first board paint also renders the satchel. Keep deadline and last-cup outcomes
-    // pending from that paint until both the wind and every delivery have settled.
-    s.busy = true;
     s.moves = n;
     if (s.phase === "sort") s.phase = "play";
     if (!gust) {
-      board.render(anim);
-      settle();
+      settle(anim);
       return;
     }
     const blowIn = () => {
@@ -332,10 +328,10 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     };
     if (reducedMotion()) {
       blowIn();
-      board.render(anim);
-      settle();
+      settle(anim);
       return;
     }
+    s.busy = true;
     board.render(anim);
     const mine = run;
     settleTimer = setTimeout(() => {
@@ -367,15 +363,18 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   }
 
   /** After the move and any gust: Pip delivers whatever the board now connects, or the tea is checked. */
-  function settle() {
+  function settle(anim?: Anim) {
     const s = g();
     const chain = deliverChain(s.P, s.v, s.order, s.next);
+    // Board paint refreshes the satchel too. Mark pending deliveries before that paint
+    // without briefly disabling (and blurring) the focused button on ordinary moves.
+    s.busy = chain.length > 0;
+    if (anim) board.render(anim);
+    else if (!s.busy) satchel.renderSide(); // The animated gust already painted the board.
     if (chain.length) {
       const mine = run;
       settleTimer = setTimeout(() => run === mine && runDeliveries(chain, 0), reducedMotion() ? 0 : 230);
     } else {
-      s.busy = false;
-      satchel.renderSide();
       checkTea();
     }
   }

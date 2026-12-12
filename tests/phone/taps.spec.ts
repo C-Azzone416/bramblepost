@@ -92,6 +92,24 @@ test("entering the map preserves the view and choosing a lane exposes its action
   await entry();
 });
 
+test("the map heading focus ring leaves the season label clear", async ({ page }) => {
+  const ids = await toMap(page);
+  await seed(page, { [ids[0]]: { stars: 2, moves: 99 } }, false);
+  await page.reload();
+  await page.locator("#titleContinue").press("Enter");
+  const title = page.locator("#mapTitle");
+  await expect(title).toBeFocused();
+  const { width, clearance } = await title.evaluate(async (el) => {
+    await document.fonts.ready;
+    const style = getComputedStyle(el);
+    const width = parseFloat(style.outlineWidth);
+    const top = el.getBoundingClientRect().top - width - parseFloat(style.outlineOffset);
+    return { width, clearance: top - document.getElementById("mapSeason")!.getBoundingClientRect().bottom };
+  });
+  expect(width).toBeGreaterThan(0);
+  expect(clearance).toBeGreaterThanOrEqual(0);
+});
+
 test("every travel action and its enlarged label fit before focus, with no marker overlap", async ({ page }, info) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-pack", "standard");

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ACTIVE_KEYS } from "../src/save";
 import { markEndingSeen } from "../src/door/endingSave";
 import { ROUTES, SPRING, SUMMER } from "../src/levels";
 import { continueLabel } from "../src/ui/title";
@@ -49,6 +50,33 @@ afterEach(() => {
 });
 
 describe("campaign route entry", () => {
+  it("rebuilds open Help against the first village when another tab resets", () => {
+    seed(SPRING.map((r) => r.id));
+    markEndingSeen();
+    saveCurrent("hollowmere");
+    mount();
+    $("mapHowTo").click();
+    expect(titleList()).toEqual([SUMMER[0].name]);
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent("storage", { key: null }));
+    expect(app!.map.village).toBe("thistledown");
+    expect(titleList()).toEqual([SPRING[0].name]);
+    expect(document.activeElement).toBe($("routesTitle"));
+    cardButtons()[0].click();
+    expect(app!.G?.L.id).toBe(SPRING[0].id);
+  });
+
+  it.each(["storage", "pageshow"])("refreshes travel after another tab finishes the season via %s", (via) => {
+    seed(SPRING.map((r) => r.id));
+    mount();
+    expect($("mapEnter").hidden).toBe(true);
+    markEndingSeen();
+    window.dispatchEvent(via === "storage" ? new StorageEvent("storage", { key: ACTIVE_KEYS.ENDING_KEY }) : new Event("pageshow"));
+    expect($("mapEnter").hidden).toBe(false);
+    expect(app!.map.progress.pending).toBeUndefined();
+    expect($("mapNews").textContent).not.toContain("Replay");
+  });
+
   it("recovers an interrupted final stamp on reload without waiving completion", async () => {
     seed(SPRING.map((r) => r.id));
     saveCurrent("hollowmere");

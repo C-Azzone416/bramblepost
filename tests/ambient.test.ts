@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Ambient life (#52): effects appear as parcels are delivered, reuse their nodes, and stop with the game, the tab or reduced motion. */
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROUTES } from "../src/levels";
 import { mountApp } from "../src/ui/mount";
 import type { GameApi } from "../src/ui/game";
@@ -13,13 +13,7 @@ let nextId = 1;
 let reduceQuery = false;
 let now = 0;
 
-beforeAll(() => {
-  window.scrollTo = () => {};
-  const root = document.createElement("div");
-  document.body.appendChild(root);
-  beforeEachSetup();
-  bp = mountApp(root, ROUTES);
-});
+let root: HTMLElement;
 function beforeEachSetup() {
   window.matchMedia = ((q: string) => ({ matches: reduceQuery, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 }
@@ -40,8 +34,15 @@ beforeEach(() => {
   window.cancelAnimationFrame = caf;
   beforeEachSetup();
   document.documentElement.classList.remove("reduce-motion");
+  // Keep a fresh in-memory generation alongside the per-test storage reset.
+  window.scrollTo = () => {};
+  root = document.createElement("div");
+  document.body.appendChild(root);
+  bp = mountApp(root, ROUTES);
 });
 afterEach(() => {
+  bp.dispose();
+  root.remove();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -251,10 +252,9 @@ describe("ambient life", () => {
 
 describe("dispose", () => {
   it("mounting the app twice on a root does not double the listeners", () => {
+    bp.dispose();
     const add = vi.spyOn(document, "addEventListener");
     const remove = vi.spyOn(document, "removeEventListener");
-    const root = document.createElement("div");
-    document.body.appendChild(root);
     const count = (spy: typeof add) => spy.mock.calls.filter((c) => c[0] === "visibilitychange").length;
     const net = () => count(add) - count(remove);
     const a = mountApp(root, ROUTES, { skipTitle: true });
@@ -262,7 +262,8 @@ describe("dispose", () => {
     const b = mountApp(root, ROUTES, { skipTitle: true });
     expect(net()).toBe(first); // the old board's listener was removed when the new one was added
     b.dispose();
-    expect(net()).toBe(first - 1);
+    expect(first).toBeGreaterThan(0);
+    expect(net()).toBe(0); // both ambient and progress listeners are released
     expect(a).not.toBe(b);
     add.mockRestore();
     remove.mockRestore();

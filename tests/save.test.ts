@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ACTIVE_KEYS,
   ALL_KEYS,
   CURRENT_VERSION,
   PREFS_KEY,
@@ -313,7 +314,7 @@ describe("resetProgress", () => {
     loadSave(); // stamps the version
     expect(resetProgress()).toBe(true);
     for (const k of ALL_KEYS) expect(a.getItem(k)).toBeNull();
-    expect(a.data.size).toBe(0);
+    expect([...a.data.keys()]).toEqual([ACTIVE_KEYS.RESET_KEY]);
     expect(loadAll().stars).toEqual({ best: {} });
   });
 

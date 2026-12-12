@@ -11,7 +11,8 @@ import { forgetMuted, reloadMuted } from "./sound";
 import { $ } from "./svg";
 import { isReturning, mountTitle, type Title, type TitleOptions } from "./title";
 import { loadSave } from "./save";
-import { resetProgress } from "../save";
+import { ACTIVE_KEYS, getAdapter } from "../save";
+import { resetPlayerProgress } from "../save/transaction";
 import { NEIGHBOURHOODS } from "../village/data";
 import { campaignProgress } from "../village/campaign";
 
@@ -136,9 +137,14 @@ export function mountApp(root: HTMLElement, routes: Route[], opts: AppOptions = 
     onNewGame: () => {
       // A first-time player has nothing to wipe: just open the map and leave settings alone.
       if (!title.returning) return (title.hide(), showMapAfterWelcome(), true);
-      if (!resetProgress()) return (reconcile(), false);
-      startFresh();
-      return true;
+      const afterReset = (ok: boolean) => {
+        if (!wrap.isConnected) return false;
+        if (!ok) return (reconcile(), false);
+        startFresh();
+        return true;
+      };
+      const result = resetPlayerProgress();
+      return result instanceof Promise ? result.then(afterReset) : afterReset(result);
     },
     onContinue: () => (title.hide(), showMap()),
     onAlbum: () => (onAlbum?.(), title.hide(), album.open($("titleAlbum"), () => title.show())),
@@ -156,10 +162,55 @@ export function mountApp(root: HTMLElement, routes: Route[], opts: AppOptions = 
   if (returning) title.setProgress(campaignProgress(best));
   if (skipTitle) showMap();
   else title.show();
+  // Storage events can be missed while a tab is frozen. Recheck the generation
+  // on return too. A normal finish in another tab must not cancel a live round.
+  const adapter = getAdapter();
+  // Completing a season changes eligibility without another best-score write.
+  // Re-check on return in case the ending event was missed while suspended.
+  const readCompletion = () => {
+    try {
+      return (adapter.openStore?.() ?? adapter).getItem(ACTIVE_KEYS.ENDING_KEY);
+    } catch {
+      return undefined;
+    }
+  };
+  let completion = readCompletion();
+  const sync = (cleared = false) => {
+    if (!wrap.isConnected || getAdapter() !== adapter) return;
+    const change = game.syncProgress(cleared);
+    const latest = readCompletion();
+    const completionChanged = latest !== undefined && latest !== completion;
+    if (latest !== undefined) completion = latest;
+    if (change === "unchanged" && !completionChanged) return;
+    if (change === "reset") {
+      const wasWelcoming = !!welcome;
+      welcome?.abort();
+      welcome = null;
+      reconcile();
+      if (!$("routesView").hidden) game.showHelp();
+      if (wasWelcoming) return showMap();
+    } else {
+      const best = loadSave().best;
+      title.setReturning(isReturning(best));
+      title.setProgress(campaignProgress(best));
+    }
+    if (map.visible) map.show();
+  };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null) sync(true);
+    else if (event.key === ACTIVE_KEYS.RESET_KEY || event.key === ACTIVE_KEYS.STARS_KEY || event.key === ACTIVE_KEYS.ENDING_KEY) sync();
+  };
+  const onVisible = () => { if (!document.hidden) sync(); };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("pageshow", onVisible);
+  document.addEventListener("visibilitychange", onVisible);
   const disposeGame = game.dispose;
   const dispose = () => {
     if (mounted.get(root) !== dispose) return;
     mounted.delete(root);
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("pageshow", onVisible);
+    document.removeEventListener("visibilitychange", onVisible);
     disposeGame();
     map.dispose();
     album.dispose();

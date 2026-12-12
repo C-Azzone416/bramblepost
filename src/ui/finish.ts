@@ -3,7 +3,7 @@ import { starsFor } from "../engine";
 import type { Route } from "../levels";
 import type { GameOptions, GameState } from "./game";
 import { ding } from "./sound";
-import { recordBest, type SaveData } from "./save";
+import { recordBest, refreshSave, type SaveData, type SaveResult } from "./save";
 import { $, icon, starRow } from "./svg";
 
 export interface FinishHost {
@@ -47,14 +47,48 @@ export function createFinish(host: FinishHost) {
     const n = starsFor(s.moves, L.par, cold.length > 0);
     s.phase = "done";
     ding();
-    const firstFinish = !host.save.best[L.id];
-    recordBest(host.save, L.id, n, s.moves);
+    const run = ++afterRun;
+    const complete = (result: SaveResult) => {
+      if (run !== afterRun || host.G !== s || s.phase !== "done") return;
+      if (result === "reset") {
+        // The storage event may never arrive. Retire this round synchronously
+        // with the refresh so undo/restart cannot reuse the new generation.
+        refreshSave(host.save);
+        host.backToRoutes();
+        const news = document.getElementById("mapNews");
+        if (news) {
+          news.textContent = "Progress was reset. This round wasn’t saved.";
+          news.hidden = false;
+        }
+        return;
+      }
+      if (result === "failed") {
+        const d = $("done");
+        d.innerHTML =
+          '<div class="dcard" role="dialog" aria-labelledby="doneTitle" aria-describedby="saveStatus">' +
+          '<h3 id="doneTitle">Route complete</h3><p id="saveStatus" role="alert">' +
+          "This result wasn’t saved. Try again before leaving this route." +
+          '</p><div class="acts">' +
+          '<button class="btn red" type="button" data-act="retry">Try saving again</button>' +
+          '<button class="btn ghost" type="button" data-act="routes">All routes</button></div></div>';
+        showCard(d);
+        return;
+      }
+      present(s, n, cold.length > 0, result === "first");
+    };
+    const result = recordBest(host.save, L.id, n, s.moves);
+    if (result instanceof Promise) void result.then(complete);
+    else complete(result);
+  }
+
+  function present(s: GameState, n: number, coldPie: boolean, firstFinish: boolean) {
+    const L = s.L;
     let line = s.moves + (s.moves === 1 ? " move" : " moves") + " · par " + L.par;
-    if (L.parcels.some((p) => p.limit)) line += cold.length ? " · pie arrived cold" : " · pie arrived warm";
+    if (L.parcels.some((p) => p.limit)) line += coldPie ? " · pie arrived cold" : " · pie arrived warm";
     const why =
       n === 3
         ? "A perfect round. Clementine is putting the kettle on."
-        : cold.length
+        : coldPie
           ? "Everything arrived, but the pie went cold. A cold parcel caps the route at two stars."
           : n === 2
             ? `Tidy work, just a couple over par. Par is ${L.par} moves for three stars.`
@@ -76,7 +110,7 @@ export function createFinish(host: FinishHost) {
     // The card stays hidden while an after-route scene plays, then shows on Continue.
     if (host.opts.afterRoute) {
       host.renderSide();
-      const result = { route: L, index: s.li, stars: n, moves: s.moves, coldPie: cold.length > 0, firstFinish };
+      const result = { route: L, index: s.li, stars: n, moves: s.moves, coldPie, firstFinish };
       cancelAfterRoute();
       const run = ++afterRun;
       const cancel = host.opts.afterRoute(result, () => {
@@ -93,6 +127,13 @@ export function createFinish(host: FinishHost) {
     d.querySelectorAll("button").forEach((b) =>
       b.addEventListener("click", () => {
         const a = b.getAttribute("data-act");
+        if (a === "retry") {
+          b.disabled = true;
+          closeCard?.();
+          closeCard = null;
+          finish();
+          return;
+        }
         if (a === "next") {
           const next = g().li + 1;
           if (host.canPlay(next)) host.openLevel(next);

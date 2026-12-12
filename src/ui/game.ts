@@ -28,7 +28,7 @@ import { PARCELS } from "./cast";
 import { createBoard, type Anim } from "./board";
 import { T } from "./draw";
 import { createFinish } from "./finish";
-import { loadSave, type SaveData } from "./save";
+import { loadSave, refreshSave, type SaveData } from "./save";
 import { createSatchel, houseOf } from "./satchel";
 import { reducedMotion } from "./motion";
 import { armSound, kettle, pluck } from "./sound";
@@ -90,6 +90,8 @@ export interface GameApi {
   forgetProgress(): void;
   /** Re-read the bests from storage (after a reset that only half worked), so memory matches what survived. */
   reloadProgress(): void;
+  /** Synchronize a returning tab and cancel a round invalidated by reset. */
+  syncProgress(cleared?: boolean): "reset" | "changed" | "unchanged";
   /** Permanently release this game and cancel its route, including any pending completion. */
   dispose(): void;
 }
@@ -512,7 +514,8 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     restart,
     routes,
     forgetProgress() {
-      for (const k of Object.keys(save.best)) delete save.best[k];
+      save.best = {};
+      refreshSave(save);
     },
     dispose() {
       if (disposed) return;
@@ -524,9 +527,13 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
       board.dispose();
     },
     reloadProgress() {
-      const fresh = loadSave().best;
-      for (const k of Object.keys(save.best)) delete save.best[k];
-      Object.assign(save.best, fresh);
+      refreshSave(save);
+    },
+    syncProgress(cleared) {
+      const change = refreshSave(save, cleared);
+      if (change === "reset" && G) backToRoutes();
+      else if (change !== "unchanged") renderRoutes();
+      return change;
     },
   };
 }

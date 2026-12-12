@@ -24,6 +24,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
+  bp.reloadProgress(); // reset the app snapshot together with the synthetic store
   window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 });
 afterEach(() => {

@@ -19,7 +19,7 @@ export interface TitleOptions {
    * New Game was chosen (after the confirm, for a returning player). Wipe saved progress if needed and open
    * the map. Return false if the wipe only half worked: the title then stays up and says so.
    */
-  onNewGame(): boolean;
+  onNewGame(): boolean | Promise<boolean>;
   /** Wire the Village Album (#19). Without it the button is disabled and says "Coming soon". */
   onAlbum?(): void;
   /** Wire Settings (#18). Without it the button is disabled and says "Coming soon". */
@@ -128,9 +128,13 @@ export function mountTitle(container: HTMLElement, opts: TitleOptions): Title {
     btn("titleNewNo").focus();
   });
   btn("titleNewNo").addEventListener("click", () => (closeConfirm(), newGame.focus()));
-  btn("titleNewYes").addEventListener("click", () => {
+  btn("titleNewYes").addEventListener("click", async () => {
     closeConfirm();
-    if (opts.onNewGame()) return;
+    view.inert = true;
+    const result = opts.onNewGame();
+    const ok = result instanceof Promise ? await result : result;
+    view.inert = false;
+    if (ok || !view.isConnected) return;
     msg.textContent = RESET_FAILED_MSG;
     newGame.focus();
   });

@@ -134,7 +134,7 @@ describe("every route at par", () => {
         routes!.click();
         expect($("mapView").hidden).toBe(false);
         expect(bp.map.village).toBe(hood.id);
-        expect(bp.G).toBeNull();
+        expect(bp.G === null).toBe(true);
       }
     });
   });

@@ -125,25 +125,13 @@ describe("Mill Pond rules", () => {
   it("first move locks the order; undo back to sorting", async () => {
     bp.openLevel(li);
     expect(G().order).toEqual(L.def);
-    await play({ t: "r", i: 0, d: 1 });
+    await play({ t: "r", i: 6, d: 1 });
     expect(G().moves).toBe(1);
     expect(G().phase).toBe("play");
     expect(document.querySelector("[data-up]")).toBeNull();
     bp.undo();
     expect(G().moves).toBe(0);
     expect(G().phase).toBe("sort");
-  });
-
-  it("a late pie arrives cold and caps the stars", async () => {
-    bp.openLevel(li);
-    G().order = L.solution.order.slice();
-    // Four turns restore the board while using the spare cups, so the known solution delivers the pie late.
-    for (let k = 0; k < 4; k++) await play({ t: "r", i: 0, d: 1 });
-    for (const m of L.solution.moves) await play(m);
-    await sleep(300);
-    expect(G().phase).toBe("done");
-    expect(doneText()).toMatch(/pie arrived cold/);
-    expect(starsLabel()).toMatch(/[12] of 3/);
   });
 
   it("no card while one cup is left, and a last-cup warning", async () => {
@@ -172,7 +160,7 @@ describe("Mill Pond rules", () => {
 
   it("moves are blocked on an empty pot, and Undo steps back one cup", async () => {
     const pot = teapot(L.par);
-    await play({ t: "r", i: 0, d: 1 });
+    await play({ t: "r", i: 6, d: 1 });
     expect(G().moves).toBe(pot);
     (document.querySelector('#done [data-act="undo"]') as HTMLButtonElement).click();
     expect(G().phase).toBe("play");
@@ -205,6 +193,31 @@ describe("Mill Pond rules", () => {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY)!);
     expect(saved.best[L.id]).toEqual({ stars: 3, moves: L.par });
   });
+});
+
+it("a late timed pie arrives cold and caps the stars", async () => {
+  const li = ROUTES.findIndex((r) => r.id === "willow");
+  const L = ROUTES[li];
+  bp.openLevel(li);
+  G().order = L.solution.order.slice();
+  // Four harmless turns restore the board and use the spare cups before the timed delivery.
+  const candidate = G().P.kind.findIndex((k, i) => {
+    if (k !== "m") return false;
+    let v = G().v;
+    for (let n = 0; n < 4; n++) {
+      if (!canRotate(G().P, v, i)) return false;
+      v = apply(G().P, v, { t: "r", i, d: 1 });
+      if (deliverChain(G().P, v, G().order, 0).length) return false;
+    }
+    return true;
+  });
+  expect(candidate).toBeGreaterThanOrEqual(0);
+  for (let k = 0; k < 4; k++) await play({ t: "r", i: candidate, d: 1 });
+  for (const m of L.solution.moves) await play(m);
+  await sleep(300);
+  expect(G().phase).toBe("done");
+  expect(doneText()).toMatch(/pie arrived cold/);
+  expect(starsLabel()).toMatch(/[12] of 3/);
 });
 
 describe("satchel and board rules", () => {

@@ -49,7 +49,7 @@ Every pull request runs typecheck, tests and build in GitHub Actions (`.github/w
 
 ## Rules in the build
 
-- **Turn** a tile a quarter turn (tap, or R/Q on the keyboard). **Slide** a row or column one space (swipe, the red arrows, or Shift+arrow); the end tile wraps around.
+- **Turn** a tile a quarter turn. On touch, tap to select for free, then tap **Turn left** or **Turn right**. Click to turn right with a mouse, or right-click to turn left. On the keyboard, arrows select and Q/R turn left/right. **Slide** a row or column one space with a swipe, the red arrows or Shift+arrow. The end tile wraps around.
 - **Rooted tiles** never slide: houses, the post office, trees and water. Slides skip over them. **Footbridges** turn but never slide. Flowerbeds slide but have no lane.
 - **Satchel order** is set before the first move and locks then. Pip sets off the moment the next stop connects. The cat always rides last. A signed letter's gate opens only after its key holder has had their post.
 - **Tea:** each move pours a cup. The pot holds par + 4. If it runs dry with post still in the satchel, Pip heads home for a fresh pot (Restart, or Undo the last move). Warnings show at 2 cups and the last cup.
@@ -102,7 +102,7 @@ src/
 tests/
   engine.test.ts      rules and solver unit tests
   levels.test.ts      every route: stored solution works, par is the true minimum
-  touch.test.ts       pointer taps and swipes on the board, Turn back
+  touch.test.ts       free touch selection, both turn buttons, mouse clicks and swipes
   ui.test.ts          plays the real page in jsdom (finish card, cold pie, out of tea, undo, saves)
   village.test.ts     map data, lane unlocking and the village save
   map.test.ts         plays the village map in jsdom (locked lanes, stamps, reload)
@@ -116,8 +116,8 @@ Nothing here builds an app. These are the points a Capacitor-style wrapper would
 - **Storage:** saves go through the storage adapter (#4). A wrapper swaps in a native-backed adapter (for example Capacitor Preferences) instead of `localStorage`, which a webview can clear.
 - **Safe areas:** `index.html` sets `viewport-fit=cover`, and the page, village map and door scene pad with `env(safe-area-inset-*)`. Keep it that way if the wrapper draws edge to edge.
 - **Audio unlock:** mobile webviews only start audio after a user gesture. Create or resume the audio context from the first pointer tap, not on load.
-- **No hover, no right-click:** every action works from a tap or swipe (one Pointer Events path in `src/ui/board.ts`). Turn back is a button. Hover styles are wrapped in `@media (hover:hover)` and are cosmetic only.
-- **Touch targets:** buttons and board arrows are at least 44px. The board sets `touch-action: none`, so the page does not scroll or zoom under a swipe on it.
+- **Touch controls** use one Pointer Events path in `src/ui/board.ts`. A tap selects without spending tea. A valid turn or swipe costs one move. Hover styles are cosmetic.
+- **Touch targets** for the turn buttons are at least 44 CSS px high. Board arrows aim for 44 px, capped by the spacing between rows or columns to prevent overlap. The board uses `touch-action: none` so swipes stay on the board.
 
 ## Adding a route
 

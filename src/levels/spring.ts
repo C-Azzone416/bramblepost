@@ -10,7 +10,7 @@ export const SPRING: Route[] = [
     id: "primrose",
     name: "Primrose Lane",
     blurb: "Two deliveries to learn the ropes: turn a tile, slide a row.",
-    teach: "Tap tiles to turn them and try the red arrows to slide a row.",
+    teach: "Tap a tile to select it, then use Turn Left or Turn Right. Swipe to slide a row.",
     grid: ["NW NW NW EW NS", "NS P SW EW NE", "NES NSW T NW NE", "ES EW NE A EW", "B * NW ESW NW"],
     houses: { A: "mush", B: "tea" },
     parcels: [

@@ -1,5 +1,5 @@
 /**
- * Phone smoke test (npm run phone-pass): map -> route 1 -> one tap and one swipe, no sideways scroll.
+ * Phone smoke test (npm run phone-pass): map -> route 1 -> free tap, turn and swipe, no sideways scroll.
  * Taps are real touch taps; the swipe is a touch-typed pointer sequence (WebKit has no CDP touch drag).
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -19,7 +19,7 @@ const startFromTitle = async (page: Page) => {
   await page.locator("#letterView").waitFor({ state: "detached" });
 };
 
-test("map, route 1, one tap and one swipe", async ({ page }, info) => {
+test("map, route 1, free tap, turn and swipe", async ({ page }, info) => {
   const shot = (n: string) => process.env.CI ? Promise.resolve() : page.screenshot({ path: `test-results/phone-pass/${info.project.name}-${n}.png` });
   await startFromTitle(page);
   await page.locator("#villageSvg").waitFor();
@@ -39,9 +39,13 @@ test("map, route 1, one tap and one swipe", async ({ page }, info) => {
   };
   const moves = page.locator("#moveCount");
 
-  // Tap: turn tile 16 (the par solution's first move).
+  // Tap selects for free, then an explicit turn spends one move.
   const t = await centre(16);
+  const initialCount = await page.locator("#moveCount").innerText();
   await page.touchscreen.tap(t.x, t.y);
+  await expect(page.locator("#moveCount")).toHaveText(initialCount);
+  await page.locator("#cwBtn").tap();
+  await board.scrollIntoViewIfNeeded();
   await expect(moves).toContainText("1 move ");
   await expect(moves).not.toContainText("2 moves"); // a ghost click must not add a second move
 
@@ -84,7 +88,11 @@ test("portrait: board on top, satchel strip below, nothing shifts on the first m
   await noSideways(page);
 
   const c = (await board.locator('[data-cell="16"]').boundingBox())!;
+  const initialCount = await page.locator("#moveCount").innerText();
   await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
+  await expect(page.locator("#moveCount")).toHaveText(initialCount);
+  await page.locator("#cwBtn").tap();
+  await board.scrollIntoViewIfNeeded();
   await expect(page.locator("#moveCount")).toContainText("1 move ");
 
   const after = await box("#board");
@@ -254,7 +262,11 @@ test("landscape: board fits the height, side by side, no clipping, arrows >= min
     }
 
   const c = (await page.locator('#board [data-cell="16"]').boundingBox())!;
+  const initialCount = await page.locator("#moveCount").innerText();
   await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
+  await expect(page.locator("#moveCount")).toHaveText(initialCount);
+  await page.locator("#cwBtn").tap();
+  await page.locator("#board").scrollIntoViewIfNeeded();
   await expect(page.locator("#moveCount")).toContainText("1 move ");
   const after = await box("#board");
   for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(after[k] - before[k]), `board ${k} moved`).toBeLessThanOrEqual(2);
@@ -287,14 +299,18 @@ test("route 1 played to the end: idle ambient animation has no long frames", asy
     };
     requestAnimationFrame(tick);
   });
-  // Play route 1's par solution with real input: tap tile 16, then swipe row 3 left from tile 17.
+  // Exercise completion with an explicit turn followed by a swipe.
   const board = page.locator("#board");
   const centre = async (i: number) => {
     const b = (await board.locator(`[data-cell="${i}"]`).boundingBox())!;
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   };
   const t = await centre(16);
+  const initialCount = await page.locator("#moveCount").innerText();
   await page.touchscreen.tap(t.x, t.y);
+  await expect(page.locator("#moveCount")).toHaveText(initialCount);
+  await page.locator("#cwBtn").tap();
+  await board.scrollIntoViewIfNeeded();
   await expect(page.locator("#moveCount")).toContainText("1 move ");
   await page.waitForTimeout(2500); // the first parcel's walk
   const s = await centre(17);

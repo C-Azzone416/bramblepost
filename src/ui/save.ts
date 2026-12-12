@@ -13,17 +13,32 @@ export interface SaveData {
   best: Record<string, Best>;
 }
 
-export function loadSave(): SaveData {
+function validBest(value: unknown): value is Best {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const { stars, moves } = value as Partial<Best>;
+  return typeof stars === "number" && Number.isInteger(stars) && stars >= 1 && stars <= 3 &&
+    typeof moves === "number" && Number.isSafeInteger(moves) && moves > 0;
+}
+
+/** Recover valid siblings independently. Never hand a scalar or array to the finish flow. */
+function decodeSave(raw: string | null): SaveData {
+  const best: Record<string, Best> = {};
   try {
-    const raw = readRaw(SAVE_KEY);
-    if (raw) {
-      const p = JSON.parse(raw);
-      if (p && p.best) return p as SaveData;
+    const data: unknown = raw && JSON.parse(raw);
+    if (data && typeof data === "object" && "best" in data && data.best &&
+        typeof data.best === "object" && !Array.isArray(data.best)) {
+      for (const [id, value] of Object.entries(data.best)) {
+        if (id && !Object.hasOwn(Object.prototype, id) && validBest(value)) best[id] = value;
+      }
     }
   } catch {
-    /* private mode or blocked storage: play without saving */
+    // Invalid JSON. Recover a writable map when the next route finishes.
   }
-  return { best: {} };
+  return { best };
+}
+
+export function loadSave(): SaveData {
+  return decodeSave(readRaw(SAVE_KEY));
 }
 
 export function persist(save: SaveData): void {

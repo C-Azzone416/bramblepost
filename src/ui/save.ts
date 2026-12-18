@@ -1,7 +1,7 @@
 /** Best stars per route, kept in this browser's localStorage only. */
 
 import { ACTIVE_KEYS, STARS_KEY } from "../save/keys";
-import { migrate, writeRaw } from "../save/core";
+import { migrate, migratedReader, writeRaw } from "../save/core";
 import { getAdapter, type StorageAdapter } from "../save/adapter";
 import { progressTransaction } from "../save/transaction";
 
@@ -46,9 +46,11 @@ const snapshots = new WeakMap<SaveData, { adapter: StorageAdapter; reset: string
 function readSnapshot(): SaveData | null {
   const adapter = getAdapter();
   try {
-    const reader = adapter.openStore?.() ?? adapter;
-    migrate(adapter); // newer formats are still readable
-    const reset = reader.getItem(ACTIVE_KEYS.RESET_KEY);
+    const store = adapter.openStore?.() ?? adapter;
+    // Newer formats are still readable. A migration deferred to the lock is
+    // already applied here, so this snapshot matches what the lock will write.
+    const reader = migratedReader(adapter, store);
+    const reset = store.getItem(ACTIVE_KEYS.RESET_KEY);
     const data = decodeSave(reader.getItem(SAVE_KEY));
     snapshots.set(data, { adapter, reset });
     return data;

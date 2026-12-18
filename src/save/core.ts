@@ -94,11 +94,7 @@ function deferMigration(a: StorageAdapter) {
   void Promise.resolve(result).finally(() => pendingMigrations.delete(a));
 }
 
-/**
- * Bring stored data up to CURRENT_VERSION. Data from a newer app, or of unknown version, is left
- * alone and reported as not ok, as is any failure part way (the next call tries again).
- */
-export function migrate(a: StorageAdapter = getAdapter()): MigrateResult {
+function runMigrations(a: StorageAdapter): MigrateResult & { deferred?: number } {
   const version = saveVersion(a);
   if (version === null || version > CURRENT_VERSION) return { version, ok: false };
   if (version === CURRENT_VERSION) return { version, ok: true };
@@ -106,7 +102,7 @@ export function migrate(a: StorageAdapter = getAdapter()): MigrateResult {
     for (let v = version; v < CURRENT_VERSION; v++) {
       if (MIGRATIONS[v](a) === "defer") {
         deferMigration(a);
-        return { version, ok: false };
+        return { version, ok: false, deferred: version };
       }
     }
     a.setItem(ACTIVE_KEYS.VERSION_KEY, String(CURRENT_VERSION));
@@ -117,6 +113,38 @@ export function migrate(a: StorageAdapter = getAdapter()): MigrateResult {
 }
 
 /**
+ * Bring stored data up to CURRENT_VERSION. Data from a newer app, or of unknown version, is left
+ * alone and reported as not ok, as is any failure part way (the next call tries again).
+ */
+export function migrate(a: StorageAdapter = getAdapter()): MigrateResult {
+  const { version, ok } = runMigrations(a);
+  return { version, ok };
+}
+
+/**
+ * Migrate, then return what reads should see. A shared adapter defers the real migration to the
+ * progress lock, which writes without a storage event in this tab. Reads still get the current
+ * shape: the deferred steps are replayed on an in-memory overlay of `store`, and nothing is written.
+ * Any other outcome (current, newer, unknown or failed) reads `store` as it is.
+ */
+export function migratedReader(a: StorageAdapter, store: Pick<StorageAdapter, "getItem"> = a): Pick<StorageAdapter, "getItem"> {
+  const { deferred } = runMigrations(a);
+  if (deferred === undefined) return store;
+  const pending = new Map<string, string | null>();
+  const overlay: StorageAdapter = {
+    getItem: (key) => (pending.has(key) ? pending.get(key)! : store.getItem(key)),
+    setItem: (key, value) => void pending.set(key, value),
+    removeItem: (key) => void pending.set(key, null),
+  };
+  try {
+    for (let v = deferred; v < CURRENT_VERSION; v++) MIGRATIONS[v](overlay);
+  } catch {
+    return store;
+  }
+  return overlay;
+}
+
+/**
  * Read one key's raw text. With no `store` it uses the shared adapter and migrates first; a `store`
  * passed in by a test is used as it is.
  */
@@ -124,8 +152,7 @@ export function readRaw(key: string, store?: Pick<StorageAdapter, "getItem"> | n
   try {
     if (store !== undefined) return store?.getItem(key) ?? null;
     const a = getAdapter();
-    migrate(a);
-    return a.getItem(key);
+    return migratedReader(a).getItem(key);
   } catch {
     return null;
   }

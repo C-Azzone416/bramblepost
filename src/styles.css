@@ -53,7 +53,7 @@ kbd{font-family:var(--ui);font-weight:600;font-size:12px;background:var(--ink);c
 .rcard{position:relative;text-align:left;border:0;cursor:pointer;background:var(--card);border-radius:20px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:8px;min-width:0;
   box-shadow:0 3px 0 var(--line),0 16px 30px -22px rgba(40,50,25,.6);transition:transform .15s}
 @media (hover:hover){.rcard:hover{transform:translateY(-3px)}}
-.rcard .num{font-family:var(--ui);font-weight:600;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--moss)}
+.rcard .num{font-family:var(--ui);font-weight:600;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--moss-ink)}
 .rcard h3{font-size:22px;font-weight:800}
 .rcard p{margin:0;font-size:14px;color:var(--ink-soft)}
 .rcard .icons{display:flex;gap:6px;flex-wrap:wrap}
@@ -63,8 +63,8 @@ kbd{font-family:var(--ui);font-weight:600;font-size:12px;background:var(--ink);c
 .srow{display:flex;gap:1px}
 .srow svg{width:20px;height:20px}
 .rcard.sunday{background:linear-gradient(160deg,#fffaee,#f7e2b5)}
-.tag{font-family:var(--ui);font-weight:600;font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--moss);color:#fffaf0;align-self:flex-start}
-.tag.red{background:var(--postal)}
+.tag{font-family:var(--ui);font-weight:600;font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--moss-ink);color:#fffaf0;align-self:flex-start}
+.tag.red{background:var(--postal-ink)}
 .note{margin-top:22px;font-size:14px;color:var(--ink-soft);max-width:75ch}
 
 /* ---------- game ---------- */
@@ -89,12 +89,21 @@ kbd{font-family:var(--ui);font-weight:600;font-size:12px;background:var(--ink);c
 .help{grid-area:help;min-width:0}
 .stage{position:relative;background:radial-gradient(120% 90% at 50% 0%,var(--sky-hi) 0%,var(--sky-lo) 60%);border-radius:26px;padding:6px;box-shadow:inset 0 0 0 1px var(--field-2)}
 #board{overflow:visible;display:block;width:100%;height:auto;max-height:min(78vh,760px);touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;border-radius:22px}
+#tileStatus{position:absolute;width:1px;height:1px;white-space:nowrap;overflow:hidden;opacity:0;pointer-events:none}
+#board[aria-hidden="true"]{pointer-events:none}
 #board:focus-visible{outline:3px solid var(--navy);outline-offset:-3px}
 .banner{font-size:15px;color:var(--ink);background:var(--card);border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;min-height:46px}
 .banner .dot{width:10px;height:10px;border-radius:50%;background:var(--honey);flex:none}
 .banner.warn .dot{background:var(--postal)}
 .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .controls .spacer{flex:1}
+.controls #cwBtn,.touch-turn-label{display:none}
+.controls #cwBtn svg{transform:scaleX(-1)}
+.game[data-touch-controls] .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.game[data-touch-controls] .controls .btn{justify-content:center;min-height:44px;white-space:normal}
+.game[data-touch-controls] .controls #cwBtn{display:inline-flex}
+.game[data-touch-controls] .touch-turn-label{display:inline}
+.game[data-touch-controls] .mouse-turn-label{display:none}
 .toast{position:absolute;z-index:5;left:50%;bottom:16px;transform:translate(-50%,8px);background:rgba(42,43,31,.92);color:#fffaf0;font-family:var(--ui);font-weight:500;font-size:15px;padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 24px);text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
@@ -143,6 +152,7 @@ kbd{font-family:var(--ui);font-weight:600;font-size:12px;background:var(--ink);c
 .dcard .big svg:nth-child(2){transform:translateY(-10px)}
 .dcard .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;position:relative}
 .dcard .big.pot svg{width:46px;height:38px;color:#7a6a4a;opacity:.85}
+.dcard .btn:focus-visible{outline:3px solid #fffaf0;outline-offset:3px}
 .dcard .btn.ghost{color:#fffaf0;box-shadow:inset 0 0 0 2px #56584a}
 @media (prefers-reduced-motion:no-preference){
   .dcard{animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
@@ -157,8 +167,14 @@ kbd{font-family:var(--ui);font-weight:600;font-size:12px;background:var(--ink);c
 
 @media (max-width:900px){
   .intro{grid-template-columns:1fr}
-  .game{grid-template-columns:minmax(0,1fr);grid-template-areas:"satchel" "board" "help"}
+  .game{grid-template-columns:minmax(0,1fr);grid-template-areas:"board" "satchel" "help"}
   .plist{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+}
+/* Tablets need the turns on screen with the selected tile. Reserve the header,
+   both rows of controls and the safe area, with the variable-height tip below. */
+@media (min-width:601px) and (min-height:501px) and (max-width:1200px){
+  .boardcol .banner{order:2}
+  #board{max-height:min(760px,calc(100vh - 266px));max-height:min(760px,calc(100dvh - 266px - env(safe-area-inset-bottom,0px)))}
 }
 @media (max-width:480px){
   .brand h1{font-size:28px}
@@ -220,6 +236,10 @@ kbd{font-family:var(--ui);font-weight:600;font-size:12px;background:var(--ink);c
   .boardcol .stage{grid-area:board;padding:2px;border-radius:20px;min-width:0}
   .boardcol .banner{grid-area:banner;min-height:46px;font-size:14px;padding:8px 12px}
   .boardcol .controls{grid-area:controls}
+  /* Keep turns in thumb reach beside the board, even when the satchel needs more height. */
+  .game[data-touch-controls]{grid-template-areas:"board controls" "board satchel" "board banner" ". help"}
+  .game[data-touch-controls] .controls{display:flex;flex-wrap:wrap}
+  .game[data-touch-controls] .controls .btn{flex:1 0 auto;padding-inline:9px}
   /* Height is the viewport minus the header, padding and stage padding; width follows from the viewBox. */
   #board{height:calc(100vh - 74px - env(safe-area-inset-bottom,0px));height:calc(100dvh - 74px - env(safe-area-inset-bottom,0px));width:auto;max-width:100%;max-height:none;margin:0 auto}
   .satchel{padding:10px 12px}

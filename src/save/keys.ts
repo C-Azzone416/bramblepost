@@ -23,6 +23,8 @@ export interface KeySet {
   INTRO_KEY: string;
   /** Which save layout the keys are in (CURRENT_VERSION in core.ts). Key names survive migrations. */
   VERSION_KEY: string;
+  /** A reset fence, never game data. Survives clearing the progress keys. */
+  RESET_KEY: string;
   /** Every data key, shared ones included (not the version key). */
   DATA_KEYS: readonly string[];
   /** DATA_KEYS plus the version key. */
@@ -45,6 +47,7 @@ export function keysFor(mode: PackMode): KeySet {
     STARS_KEY, VILLAGE_KEY, DOOR_KEY, SOUND_KEY, PREFS_KEY, LETTERS_KEY, CURRENT_VILLAGE_KEY, ENDING_KEY, INTRO_KEY, VERSION_KEY,
     DATA_KEYS,
     ALL_KEYS: [...DATA_KEYS, VERSION_KEY],
+    RESET_KEY: `${p}-reset-generation`,
   };
 }
 

@@ -7,15 +7,18 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { allMoves, apply, canRotate, deliverChain, parse, solveOrder, teapot, type Move } from "../src/engine";
+import { markEndingSeen } from "../src/door/endingSave";
 import { ROUTES, type Route } from "../src/levels";
-import { SAVE_KEY } from "../src/ui/save";
+import { SAVE_KEY, loadSave, persist } from "../src/ui/save";
 import { createSatchel } from "../src/ui/satchel";
-import { mountApp } from "../src/ui/mount";
-import type { GameApi } from "../src/ui/game";
+import { mountApp, type App } from "../src/ui/mount";
+import { saveCurrent } from "../src/village/current";
+import { NEIGHBOURHOODS } from "../src/village/data";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const $ = (id: string) => document.getElementById(id)!;
-let bp: GameApi;
+let root: HTMLElement;
+let bp: App;
 const G = () => bp.G!;
 
 async function waitIdle() {
@@ -53,7 +56,7 @@ beforeAll(async () => {
   // Vitest stubs out CSS imports, so read the stylesheet straight from disk.
   style.textContent = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
   document.head.appendChild(style);
-  const root = document.createElement("div");
+  root = document.createElement("div");
   document.body.appendChild(root);
   const errors: unknown[] = [];
   window.addEventListener("error", (e) => errors.push(e.error));
@@ -63,15 +66,34 @@ beforeAll(async () => {
 });
 
 describe("route list", () => {
-  it("shows a card for every route", () => {
-    expect(document.querySelectorAll("#routeList .rcard")).toHaveLength(ROUTES.length);
+  it("does not preload hidden route cards before opening Help", () => {
+    expect(document.querySelectorAll("#routeList .rcard")).toHaveLength(0);
   });
 });
 
 describe("every route at par", () => {
   ROUTES.forEach((L, li) => {
-    it(`${L.name}: 3 stars, finish card on top, Next route works`, async () => {
-      bp.openLevel(li);
+    it(`${L.name}: 3 stars, finish card on top, campaign navigation works`, async () => {
+      const hoodIndex = NEIGHBOURHOODS.findIndex((h) => h.routes.includes(L.id));
+      const hood = NEIGHBOURHOODS[hoodIndex];
+      // Seed only prerequisites so any one case can run independently. Keep earlier
+      // real finishes intact: one-star fixture records cannot satisfy the suite's
+      // final assertion that every route actually earned three stars.
+      const save = loadSave();
+      for (const prior of ROUTES.slice(0, li)) {
+        save.best[prior.id] ??= { stars: 1, moves: prior.par + 4 };
+      }
+      persist(save);
+      for (const [i, prior] of NEIGHBOURHOODS.slice(0, hoodIndex).entries()) {
+        markEndingSeen(undefined, i === 0 ? undefined : prior.routes.at(-1));
+      }
+      saveCurrent(hood.id);
+      bp.reloadProgress();
+      bp.map.show();
+      expect(bp.map.village).toBe(hood.id);
+      bp.map.select(L.id);
+      $("mapStart").click();
+      expect(G().L.id).toBe(L.id);
       expect($("gameView").hidden).toBe(false);
       expect(document.querySelectorAll("#plist li")).toHaveLength(L.parcels.length);
       expect(document.querySelectorAll("#board .hdl").length).toBeGreaterThan(0);
@@ -97,16 +119,22 @@ describe("every route at par", () => {
       expect(+getComputedStyle($("done")).zIndex).toBeGreaterThan(+getComputedStyle($("toast")).zIndex);
       expect($("toast").classList.contains("show")).toBe(false);
 
+      expect(loadSave().best[L.id]).toEqual({ stars: 3, moves: L.par });
       const next = document.querySelector<HTMLButtonElement>('#done [data-act="next"]');
-      const routes = document.querySelector('#done [data-act="routes"]');
-      if (li < ROUTES.length - 1) {
+      const routes = document.querySelector<HTMLButtonElement>('#done [data-act="routes"]');
+      if (hood.routes.at(-1) !== L.id) {
+        expect(next).not.toBeNull();
         next!.click();
         expect(G().li).toBe(li + 1);
         expect(G().phase).toBe("sort");
         expect($("done").hidden).toBe(true);
       } else {
         expect(next).toBeNull();
-        expect(routes).not.toBeNull();
+        expect(routes?.textContent).toBe("Village map");
+        routes!.click();
+        expect($("mapView").hidden).toBe(false);
+        expect(bp.map.village).toBe(hood.id);
+        expect(bp.G === null).toBe(true);
       }
     });
   });
@@ -155,6 +183,7 @@ describe("Mill Pond rules", () => {
   });
 
   it("an empty pot shows the gentle out-of-tea card", async () => {
+    bp.openLevel(li);
     const pot = teapot(L.par);
     await wasteTo(pot);
     await sleep(100);
@@ -171,7 +200,9 @@ describe("Mill Pond rules", () => {
   });
 
   it("moves are blocked on an empty pot, and Undo steps back one cup", async () => {
+    bp.openLevel(li);
     const pot = teapot(L.par);
+    await wasteTo(pot);
     await play({ t: "r", i: 0, d: 1 });
     expect(G().moves).toBe(pot);
     (document.querySelector('#done [data-act="undo"]') as HTMLButtonElement).click();
@@ -201,9 +232,26 @@ describe("Mill Pond rules", () => {
     expect($("done").hidden).toBe(true);
   });
 
-  it("nothing is saved for a round that ran dry", () => {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY)!);
-    expect(saved.best[L.id]).toEqual({ stars: 3, moves: L.par });
+  it.each(["fresh", "returning"])("nothing is saved for a round that ran dry (%s)", async (player) => {
+    // Keep this case independent of both the campaign replays and the other dry-round tests.
+    const prior = localStorage.getItem(SAVE_KEY);
+    const seeded = player === "fresh" ? null : JSON.stringify({ best: { [L.id]: { stars: 3, moves: L.par } } });
+    const setScores = (raw: string | null) => raw === null ? localStorage.removeItem(SAVE_KEY) : localStorage.setItem(SAVE_KEY, raw);
+    try {
+      setScores(seeded);
+      bp = mountApp(root, ROUTES);
+      bp.openLevel(li);
+      await wasteTo(teapot(L.par));
+      expect(G().phase).toBe("dry");
+      expect($("done").hidden).toBe(false);
+      expect(localStorage.getItem(SAVE_KEY) === seeded).toBe(true);
+      bp = mountApp(root, ROUTES);
+      expect(localStorage.getItem(SAVE_KEY) === seeded).toBe(true);
+      expect($("titleContinue").hidden).toBe(player === "fresh");
+    } finally {
+      setScores(prior);
+      bp = mountApp(root, ROUTES);
+    }
   });
 });
 

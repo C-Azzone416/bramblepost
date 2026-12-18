@@ -28,7 +28,7 @@ import { PARCELS } from "./cast";
 import { createBoard, type Anim } from "./board";
 import { T } from "./draw";
 import { createFinish } from "./finish";
-import { loadSave, type SaveData } from "./save";
+import { loadSave, refreshSave, type SaveData } from "./save";
 import { createSatchel, houseOf } from "./satchel";
 import { reducedMotion } from "./motion";
 import { armSound, kettle, pluck } from "./sound";
@@ -73,13 +73,15 @@ export interface GameState {
   phase: Phase;
   /** Keyboard / last-tapped cell, -1 for none. */
   sel: number;
-  /** True while Pip is walking. */
+  /** True while resolving the move, including gusts and the entire delivery chain. */
   busy: boolean;
 }
 
 export interface GameApi {
   readonly G: GameState | null;
+  /** Direct jump for the campaign map and development tools; other player entry points gate before calling. */
   openLevel(i: number, keepScroll?: boolean): void;
+  showHelp(): void;
   tryMove(m: Move): void;
   undo(): void;
   restart(): void;
@@ -88,7 +90,9 @@ export interface GameApi {
   forgetProgress(): void;
   /** Re-read the bests from storage (after a reset that only half worked), so memory matches what survived. */
   reloadProgress(): void;
-  /** The app is going away: drop the ambient loop's listeners and observers. */
+  /** Synchronize a returning tab and cancel a round invalidated by reset. */
+  syncProgress(cleared?: boolean): "reset" | "changed" | "unchanged";
+  /** Permanently release this game and cancel its route, including any pending completion. */
   dispose(): void;
 }
 
@@ -115,22 +119,31 @@ export type AfterRoute = (result: RouteResult, onContinue: () => void) => void |
 export interface GameOptions {
   /** Called when the player leaves a route ("Routes" button, "All routes" on a card). Without it, the route list shows. */
   onLeave?: () => void;
+  /** Campaign navigation guard for Help cards and Next route. */
+  canPlay?(route: string, best: SaveData["best"]): boolean;
   /** Plays after a finished route, before the Route complete card (the door scene). */
   afterRoute?: AfterRoute;
 }
 
 export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   let G: GameState | null = null;
+  let disposed = false;
   const save: SaveData = loadSave();
 
   /** The current game. Only called where a route is open. */
   const g = (): GameState => G!;
 
   /* ---------- route select ---------- */
+  function canPlay(i: number): boolean {
+    const route = routes[i];
+    return !!route && (opts.canPlay?.(route.id, save.best) ?? true);
+  }
+
   function renderRoutes() {
     const list = $("routeList");
     list.innerHTML = "";
     routes.forEach((L, i) => {
+      if (!canPlay(i)) return;
       const b = document.createElement("button");
       b.type = "button";
       b.className = "rcard" + (L.sunday ? " sunday" : "");
@@ -148,9 +161,18 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
         (L.tag ? `<span class="tag${L.sunday ? " red" : ""}">${L.tag}</span>` : "") +
         `<h3>${L.name}</h3><p>${L.blurb}</p><div class="icons">${icons}</div>` +
         `<div class="foot"><span>${P.w} × ${P.h} · par ${L.par}</span><span class="srow" aria-label="${n} of 3 stars">${starRow(n)}</span></div>`;
-      b.addEventListener("click", () => openLevel(i));
+      b.addEventListener("click", () => {
+        if (canPlay(i)) openLevel(i);
+      });
       list.appendChild(b);
     });
+  }
+
+  function showHelp() {
+    renderRoutes();
+    $("routesView").hidden = false;
+    scrollTop();
+    $("routesTitle").focus();
   }
 
   /* ---------- game state ---------- */
@@ -161,17 +183,22 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
 
   /** Bumped whenever the game a walk belongs to goes away (leave, restart, open another route); stale delivery callbacks check it. */
   let run = 0;
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
+  let cancelRouteFocus: (() => void) | undefined;
   function endRun() {
     run++;
-    board.cancelWalk();
-    board.stopAmbient();
+    cancelRouteFocus?.();
+    clearTimeout(settleTimer);
+    board.endRun();
   }
 
   function openLevel(i: number, keepScroll = false) {
+    if (disposed) return;
     finishFlow.cancelAfterRoute();
     endRun();
     const L = routes[i];
     const P = parse(L);
+    clearToast();
     G = {
       li: i,
       L,
@@ -196,19 +223,32 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     board.build();
     render();
     if (!keepScroll) scrollTop();
-    const focusRun = run;
-    let focusMoved = false;
-    const onFocus = () => { focusMoved = true; };
-    document.addEventListener("focusin", onFocus);
-    setTimeout(() => {
-      document.removeEventListener("focusin", onFocus);
-      if (focusMoved || run !== focusRun) return;
+    // Let the view paint, but never take focus back after the player moves it,
+    // the route is replaced, or this game is disposed.
+    const target = $("board");
+    const owner = target.ownerDocument;
+    let pending = true;
+    const cancel = () => {
+      if (!pending) return;
+      pending = false;
+      clearTimeout(timer);
+      owner.removeEventListener("focusin", cancel);
+      if (cancelRouteFocus === cancel) cancelRouteFocus = undefined;
+    };
+    const timer = setTimeout(() => {
+      // A callback already queued by the browser must not take focus or clear
+      // a newer route's cleanup after its own focus operation was cancelled.
+      if (!pending) return;
+      cancel();
+      if (!target.isConnected) return;
       try {
-        $("board").focus({ preventScroll: true });
+        target.focus({ preventScroll: true });
       } catch {
         /* ignore */
       }
     }, 30);
+    cancelRouteFocus = cancel;
+    owner.addEventListener("focusin", cancel);
   }
 
   function scrollTop() {
@@ -220,13 +260,13 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   }
 
   function backToRoutes() {
+    if (disposed) return;
     finishFlow.cancelAfterRoute();
     endRun();
     G = null;
     $("gameView").hidden = true;
-    renderRoutes();
     if (opts.onLeave) opts.onLeave();
-    else $("routesView").hidden = false;
+    else showHelp();
     scrollTop();
   }
 
@@ -279,8 +319,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     s.moves = n;
     if (s.phase === "sort") s.phase = "play";
     if (!gust) {
-      board.render(anim);
-      settle();
+      settle(anim);
       return;
     }
     const blowIn = () => {
@@ -289,20 +328,18 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     };
     if (reducedMotion()) {
       blowIn();
-      board.render(anim);
-      settle();
+      settle(anim);
       return;
     }
-    board.render(anim);
     s.busy = true;
-    satchel.renderSide();
+    board.render(anim);
     const mine = run;
-    setTimeout(() => {
+    settleTimer = setTimeout(() => {
       if (run !== mine || G !== s) return;
       blowIn();
       board.render({ slide: slideAnim(P, gust) });
       board.blow();
-      setTimeout(() => {
+      settleTimer = setTimeout(() => {
         if (run === mine && G === s) settle();
       }, 240);
     }, 260);
@@ -326,17 +363,18 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   }
 
   /** After the move and any gust: Pip delivers whatever the board now connects, or the tea is checked. */
-  function settle() {
+  function settle(anim?: Anim) {
     const s = g();
-    s.busy = false;
     const chain = deliverChain(s.P, s.v, s.order, s.next);
+    // Board paint refreshes the satchel too. Mark pending deliveries before that paint
+    // without briefly disabling (and blurring) the focused button on ordinary moves.
+    s.busy = chain.length > 0;
+    if (anim) board.render(anim);
+    else if (!s.busy) satchel.renderSide(); // The animated gust already painted the board.
     if (chain.length) {
-      s.busy = true;
-      satchel.renderSide();
       const mine = run;
-      setTimeout(() => run === mine && runDeliveries(chain, 0), reducedMotion() ? 0 : 230);
+      settleTimer = setTimeout(() => run === mine && runDeliveries(chain, 0), reducedMotion() ? 0 : 230);
     } else {
-      satchel.renderSide();
       checkTea();
     }
   }
@@ -375,6 +413,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   function undo() {
     if (!G || G.busy || !G.hist.length) return;
     const s = G;
+    const fromCard = !$("done").hidden;
     finishFlow.cancelAfterRoute();
     const h = s.hist.pop()!;
     s.v = h.v;
@@ -387,6 +426,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     $("done").hidden = true;
     board.resetPip(s.at);
     render();
+    if (fromCard) $("board").focus();
   }
 
   function restart() {
@@ -438,6 +478,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     clearToast,
     renderSide: () => satchel.renderSide(),
     openLevel,
+    canPlay,
     restart,
     undo,
     backToRoutes,
@@ -448,37 +489,50 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     board.render(anim);
   }
 
-  $("ccwBtn").addEventListener("click", () => {
-    if (G && G.sel >= 0) tryMove({ t: "r", i: G.sel, d: -1 });
-  });
+  for (const [id, d] of [["ccwBtn", -1], ["cwBtn", 1]] as const) {
+    $(id).addEventListener("click", () => {
+      if (G && G.sel >= 0) tryMove({ t: "r", i: G.sel, d });
+    });
+  }
   $("undoBtn").addEventListener("click", undo);
   $("restartBtn").addEventListener("click", restart);
   $("toRoutes").addEventListener("click", backToRoutes);
 
   armSound();
 
-  renderRoutes();
+  if (!opts.canPlay) renderRoutes();
 
   return {
     get G() {
       return G;
     },
     openLevel,
+    showHelp,
     tryMove,
     undo,
     restart,
     routes,
     forgetProgress() {
-      for (const k of Object.keys(save.best)) delete save.best[k];
+      save.best = {};
+      refreshSave(save);
     },
     dispose() {
+      if (disposed) return;
+      disposed = true;
+      G = null;
+      clearTimeout(toastTimer);
       endRun();
+      finishFlow.cancelAfterRoute();
       board.dispose();
     },
     reloadProgress() {
-      const fresh = loadSave().best;
-      for (const k of Object.keys(save.best)) delete save.best[k];
-      Object.assign(save.best, fresh);
+      refreshSave(save);
+    },
+    syncProgress(cleared) {
+      const change = refreshSave(save, cleared);
+      if (change === "reset" && G) backToRoutes();
+      else if (change !== "unchanged") renderRoutes();
+      return change;
     },
   };
 }

@@ -8,6 +8,11 @@ import { NEIGHBOURS } from "../src/ui/cast";
 import { ROUTES, SPRING } from "../src/levels";
 
 describe("routes", () => {
+  it("keeps the approved develop opener at 5 by 5", () => {
+    expect(SPRING[0].grid.length).toBe(5);
+    expect(SPRING[0].grid.every((row) => row.trim().split(/\s+/).length === 5)).toBe(true);
+  });
+
   it("have unique ids", () => {
     expect(new Set(ROUTES.map((r) => r.id)).size).toBe(ROUTES.length);
   });

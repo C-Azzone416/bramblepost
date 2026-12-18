@@ -72,7 +72,7 @@ async function walkLetters(): Promise<string[]> {
 const noneOpen = () => {
   expect(door()).toBeNull();
   expect(view()).toBeNull();
-  expect(document.querySelectorAll("[inert]")).toHaveLength(0);
+  expect(Array.from(document.querySelectorAll("[inert]"), (el) => el.id)).toEqual($("done").hidden ? [] : ["board"]);
   expect(document.body.classList.contains("letter-open")).toBe(false);
 };
 

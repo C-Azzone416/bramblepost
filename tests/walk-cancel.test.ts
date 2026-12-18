@@ -18,6 +18,7 @@ beforeEach(() => {
   // the ambient loop (#52) would re-queue itself forever under runAllTimers; these tests are about walk timers
   vi.stubGlobal("requestAnimationFrame", () => 0);
   localStorage.clear();
+  bp.reloadProgress();
   window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 });
 afterEach(() => {

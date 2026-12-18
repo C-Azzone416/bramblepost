@@ -74,7 +74,9 @@ export function createBoard(host: BoardHost) {
   /** A cell's top-left as drawn on the tilted board. Things that stand up are placed from here, unsquashed. */
   const sxy = (i: number) => screenXY(g().P, i);
 
+  let handles: AbortController | undefined;
   function buildBoard() {
+    handles = new AbortController();
     const P = g().P;
     const svg = $("board") as unknown as SVGSVGElement;
     svg.innerHTML = "";
@@ -135,8 +137,7 @@ export function createBoard(host: BoardHost) {
 
   /** Each arrow's hit area: at least MIN_TARGET_PX on screen, whatever the board is scaled to, never over the grid. */
   function sizeHandles() {
-    const svg = $("board") as unknown as SVGSVGElement;
-    const m = svg.getScreenCTM?.();
+    const m = board.getScreenCTM?.();
     const scale = m ? Math.abs(m.a) : 0;
     if (scale === lastScale) return;
     lastScale = scale;
@@ -172,11 +173,12 @@ export function createBoard(host: BoardHost) {
     );
     el("title", {}, h).textContent = label;
     h.style.cursor = "pointer";
-    h.addEventListener("pointerdown", (e) => e.stopPropagation());
+    const signal = handles!.signal;
+    h.addEventListener("pointerdown", (e) => e.stopPropagation(), { signal });
     h.addEventListener("click", (e) => {
       e.stopPropagation();
       host.tryMove(move);
-    });
+    }, { signal });
   }
 
   function render(anim?: Anim) {
@@ -318,6 +320,22 @@ export function createBoard(host: BoardHost) {
     drawWindArrow(layers.wind, wg.to[0], wg.to[1], wg.rot);
   }
 
+  // Cosmetic work belongs to one route, even when the board element is reused.
+  const frames = new Set<number>();
+  const effects = new Set<number>();
+  function frame(fn: () => void) {
+    const id = requestAnimationFrame(() => {
+      if (frames.delete(id)) fn();
+    });
+    frames.add(id);
+  }
+  function later(fn: () => void, ms: number) {
+    const id = window.setTimeout(() => {
+      if (effects.delete(id)) fn();
+    }, ms);
+    effects.add(id);
+  }
+
   /** The gust itself: a few leaves blow along the windy line and fade. Not under reduced motion. */
   function blow() {
     if (reduce()) return;
@@ -341,15 +359,15 @@ export function createBoard(host: BoardHost) {
       h.style.transition = "none";
       h.style.transform = "translate(0,0)";
       void h.getBoundingClientRect();
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
+      frame(() =>
+        frame(() => {
           h.style.transition = `transform ${0.5 + k * 0.05}s ease-out ${k * 0.04}s, opacity .5s ${k * 0.04}s`;
           h.style.transform = `translate(${dx * (0.8 + k * 0.08)}px,${dy * (0.8 + k * 0.08)}px) rotate(${60 + k * 25}deg)`;
           h.style.opacity = "1";
         }),
       );
     });
-    setTimeout(() => (layers.gust.innerHTML = ""), 900);
+    later(() => (layers.gust.innerHTML = ""), 900);
   }
 
   function drawBadges() {
@@ -410,8 +428,8 @@ export function createBoard(host: BoardHost) {
       if (e.wrap) t.style.opacity = "0";
     }
     void $("board").getBoundingClientRect();
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
+    frame(() =>
+      frame(() => {
         for (const t of list.keys()) {
           t.style.transition = "transform .22s cubic-bezier(.3,.8,.4,1), opacity .22s";
           t.style.transform = "none";
@@ -429,7 +447,7 @@ export function createBoard(host: BoardHost) {
     t.classList.remove("nope");
     void (t as SVGGElement).getBoundingClientRect();
     t.classList.add("nope");
-    setTimeout(() => t.classList.remove("nope"), 400);
+    later(() => t.classList.remove("nope"), 400);
   }
 
   /* ---------- Pip ---------- */
@@ -524,7 +542,9 @@ export function createBoard(host: BoardHost) {
 
   /* ---------- input: pointer (tap, swipe), keyboard ---------- */
   const board = $("board") as unknown as SVGSVGElement;
-  let drag: { id: number; c: number; x: number; y: number; scale: number } | null = null;
+  const game = $("game");
+  if (window.matchMedia?.("(any-pointer: coarse)").matches) game.dataset.touchControls = "";
+  let drag: { id: number; c: number; x: number; y: number; scale: number; touch: boolean } | null = null;
 
   /**
    * A pointer in flat grid space. The tile layer's own CTM includes the tilt, so inverting it undoes the foreshortening:
@@ -586,10 +606,13 @@ export function createBoard(host: BoardHost) {
   // A tap or swipe that makes a move can reflow the page (the first move locks the satchel, which shrinks the panel above the board).
   // Safari then fires the trailing click at the same page point, which can now be an arrow: swallow that ghost click.
   // Only pointer-generated clicks (detail > 0) are swallowed; keyboard activation of an arrow (detail 0) always goes through.
-  // Any new pointerdown clears this, so a real follow-up tap on an arrow still works.
+  const input = new AbortController();
+  const { signal } = input;
+  // A board gesture owns its trailing click even if a control is now under the pointer.
+  // A fresh pointerdown on the board or controls permits the user's next click.
   let ghostClickUntil = 0;
-  board.addEventListener("pointerdown", () => (ghostClickUntil = 0), true);
-  board.addEventListener(
+  game.addEventListener("pointerdown", () => { if (!drag) ghostClickUntil = 0; }, { capture: true, signal });
+  game.addEventListener(
     "click",
     (e) => {
       if (e.detail > 0 && performance.now() < ghostClickUntil) {
@@ -597,7 +620,7 @@ export function createBoard(host: BoardHost) {
         e.preventDefault();
       }
     },
-    true,
+    { capture: true, signal },
   );
 
   board.addEventListener("pointerdown", (e) => {
@@ -615,13 +638,13 @@ export function createBoard(host: BoardHost) {
       return;
     }
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    drag = { id: e.pointerId, c, x: e.clientX, y: e.clientY, scale: pt[2] };
+    drag = { id: e.pointerId, c, x: e.clientX, y: e.clientY, scale: pt[2], touch: e.pointerType === "touch" };
     try {
       board.setPointerCapture(e.pointerId);
     } catch {
       /* ignore */
     }
-  });
+  }, { signal });
   // A swipe lands as soon as the finger passes the threshold, so it feels immediate.
   board.addEventListener("pointermove", (e) => {
     if (!drag || e.pointerId !== drag.id || !host.G || !hit(drag, e)) return;
@@ -632,7 +655,7 @@ export function createBoard(host: BoardHost) {
     swipeTo(d, e);
     ghostClickUntil = performance.now() + 600;
     endInput();
-  });
+  }, { signal });
   board.addEventListener("pointerup", (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
@@ -641,29 +664,32 @@ export function createBoard(host: BoardHost) {
     if (!host.G) return;
     host.G.sel = d.c;
     if (hit(d, e)) swipeTo(d, e);
+    else if (d.touch) game.dataset.touchControls = ""; // touch selects without spending tea
     else host.tryMove({ t: "r", i: d.c, d: 1 });
     ghostClickUntil = performance.now() + 600;
     endInput();
-  });
+  }, { signal });
   const abandon = (e: PointerEvent) => {
     if (drag && e.pointerId === drag.id) drag = null;
   };
-  board.addEventListener("pointercancel", abandon);
-  board.addEventListener("lostpointercapture", abandon);
+  board.addEventListener("pointercancel", abandon, { signal });
+  board.addEventListener("lostpointercapture", abandon, { signal });
   // Keep the arrows' tap targets at MIN_TARGET_PX as the board is scaled (rotation, resize, layout changes).
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(sizeHandles).observe(board);
-  window.addEventListener("resize", sizeHandles);
+  const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sizeHandles) : undefined;
+  observer?.observe(board);
+  window.addEventListener("resize", sizeHandles, { signal });
   // No context menu on the board (long-press on touch, right-click on mouse is handled above).
-  board.addEventListener("contextmenu", (e) => e.preventDefault());
+  board.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
 
   const ARROWS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
   document.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!host.G || $("gameView").hidden) return;
     const s = host.G;
     const tag = (e.target as Element | null)?.tagName ?? "";
     const onButton = tag === "BUTTON";
     const k = e.key;
-    if ((k === "z" || k === "Z") && !e.altKey) {
+    if (k === "z" || k === "Z") {
       e.preventDefault();
       host.undo();
       return;
@@ -703,7 +729,24 @@ export function createBoard(host: BoardHost) {
         host.tryMove({ t: "r", i: s.sel, d: -1 });
       }
     }
-  });
+  }, { signal });
 
-  return { build: buildBoard, render, drawCursor, walk, nudge, blow, resetPip, cancelWalk, stopAmbient: ambient.stop, dispose: ambient.dispose, xy };
+  function endRun() {
+    cancelWalk();
+    ambient.stop();
+    drag = null;
+    handles?.abort();
+    frames.forEach(id => cancelAnimationFrame(id));
+    frames.clear();
+    effects.forEach(id => window.clearTimeout(id));
+    effects.clear();
+  }
+
+  function dispose() {
+    input.abort();
+    observer?.disconnect();
+    ambient.dispose();
+  }
+
+  return { build: buildBoard, render, drawCursor, walk, nudge, blow, resetPip, endRun, dispose, xy };
 }

@@ -19,7 +19,7 @@ export interface TitleOptions {
    * New Game was chosen (after the confirm, for a returning player). Wipe saved progress if needed and open
    * the map. Return false if the wipe only half worked: the title then stays up and says so.
    */
-  onNewGame(): boolean;
+  onNewGame(): boolean | Promise<boolean>;
   /** Wire the Village Album (#19). Without it the button is disabled and says "Coming soon". */
   onAlbum?(): void;
   /** Wire Settings (#18). Without it the button is disabled and says "Coming soon". */
@@ -48,9 +48,11 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
  */
 export function continueLabel(p: VillageProgress, hoods: Pick<Neighbourhood, "id" | "slots">[] = NEIGHBOURHOODS): string {
   const lanes = allLanes(p);
+  const pending = lanes.find((l) => l.id === p.pending);
+  if (pending) return `${cap(pending.hood.season)} · Replay Day ${pending.n}`;
   const next = lanes.find((l) => l.id === p.today);
   if (next) return `${cap(next.hood.season)} · Day ${next.n}`;
-  const last = lanes.filter((l) => l.state === "done").pop();
+  const last = lanes.filter((l) => l.hood.state !== "locked" && l.state === "done").pop();
   if (!last) return "Spring · Day 1";
   const season = cap(last.hood.season);
   const slots = hoods.find((h) => h.id === last.hood.id)?.slots.length ?? 0;
@@ -126,9 +128,13 @@ export function mountTitle(container: HTMLElement, opts: TitleOptions): Title {
     btn("titleNewNo").focus();
   });
   btn("titleNewNo").addEventListener("click", () => (closeConfirm(), newGame.focus()));
-  btn("titleNewYes").addEventListener("click", () => {
+  btn("titleNewYes").addEventListener("click", async () => {
     closeConfirm();
-    if (opts.onNewGame()) return;
+    view.inert = true;
+    const result = opts.onNewGame();
+    const ok = result instanceof Promise ? await result : result;
+    view.inert = false;
+    if (ok || !view.isConnected) return;
     msg.textContent = RESET_FAILED_MSG;
     newGame.focus();
   });

@@ -6,7 +6,7 @@
  */
 import "./settings.css";
 import { loadDoorSave, setVoices } from "../door/save";
-import { resetProgress } from "../save";
+import { resetPlayerProgress } from "../save/transaction";
 import { loadReduceMotion, saveReduceMotion } from "./motion";
 import { isMuted, setMuted } from "./sound";
 import { RESET_FAILED_MSG } from "./title";
@@ -122,8 +122,13 @@ export function mountSettings(
     closeConfirm();
     ask.focus();
   });
-  q("resetYes").addEventListener("click", () => {
-    if (resetProgress()) {
+  q("resetYes").addEventListener("click", async () => {
+    view.inert = true;
+    const result = resetPlayerProgress();
+    const ok = result instanceof Promise ? await result : result;
+    view.inert = false;
+    if (!view.isConnected) return;
+    if (ok) {
       closeConfirm();
       paint();
       opts.onReset();

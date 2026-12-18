@@ -108,7 +108,9 @@ describe("village map", () => {
   });
 
   it("a locked lane says what opens it and can't be started", () => {
+    chip("millpond").focus();
     chip("millpond").click();
+    expect(document.activeElement).toBe(document.querySelector("#mapPanel .vbest.locked"));
     expect(app.map.selected).toBe("millpond");
     expect(chip("millpond").getAttribute("aria-pressed")).toBe("true");
     expect($("mapPanel").textContent).toMatch(/Deliver Primrose Lane first/);
@@ -121,6 +123,7 @@ describe("village map", () => {
   it("tapping a lane on the map selects it", () => {
     document.querySelector<SVGGElement>('#villageSvg .vnode[data-lane="primrose"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(app.map.selected).toBe("primrose");
+    expect(document.activeElement).toBe(startBtn());
   });
 
   it("Start route plays that lane", () => {
@@ -136,7 +139,7 @@ describe("village map", () => {
     expect($("gameView").hidden).toBe(true);
     expect($("mapView").hidden).toBe(false);
     expect(chipStates()).toEqual(["done", "open", ...Array(ROUTES.length - 2).fill("locked")]);
-    expect(chip("primrose").getAttribute("aria-label")).toBe("Route 1, Primrose Lane, 3 of 3 stars");
+    expect(chip("primrose").getAttribute("aria-label")).toBe("Route 1 Primrose Lane, 3 of 3 stars");
     expect($("mapStamps").textContent).toBe("1");
     expect($("mapStars").textContent).toBe("3");
     expect($("mapNews").hidden).toBe(false);
@@ -148,7 +151,9 @@ describe("village map", () => {
   });
 
   it("a stamped lane offers a replay", () => {
+    chip("primrose").focus();
     chip("primrose").click();
+    expect(document.activeElement).toBe(startBtn());
     expect(startBtn().textContent).toBe("Play again");
     expect($("mapPanel").textContent).toMatch(/Best 2 moves · par 2/);
   });
@@ -180,23 +185,22 @@ describe("village map", () => {
     expect(JSON.parse(localStorage.getItem(VILLAGE_KEY)!).stamped).toEqual(["primrose"]);
   });
 
-  it("stamping the last spring lane points to summer", () => {
+  it("stamping the last spring lane still leaves summer gated until the close is seen", () => {
     const best = Object.fromEntries(ROUTES.map((r) => [r.id, { stars: 2, moves: r.par + 1 }]));
     localStorage.setItem(SAVE_KEY, JSON.stringify({ best }));
     localStorage.setItem(VILLAGE_KEY, JSON.stringify({ stamped: ROUTES.slice(0, 4).map((r) => r.id) }));
     mount();
     expect(chipStates()).toEqual(Array(ROUTES.length).fill("done"));
-    expect($("mapNews").textContent).toBe("6 stamps added. Summer route 1 is open.");
+    expect($("mapNews").textContent).toBe("All stamps saved. Replay the last route to finish this season.");
     expect(document.querySelector("#villageSvg .vtoday")).toBeNull();
     expect(app.map.selected).toBe(ROUTES[ROUTES.length - 1].id);
-    expect(startBtn().textContent).toBe("Try for three stars");
+    expect(startBtn().textContent).toBe("Replay to finish season");
     expect(document.querySelector('#villageSvg .vhood[data-hood="hollowmere"]')!.textContent).toMatch(/Opens in summer/);
     // finishing spring brings summer on; Thistledown's map still names only Hollowmere
     expect(document.querySelectorAll("#villageSvg .vhood")).toHaveLength(1);
     expect([...document.querySelectorAll("#mapSeasons .vseason")].map((s) => s.className)).toEqual([
       "vseason spring open",
-      "vseason summer open",
-      "vseason autumn locked",
+      "vseason summer locked",
     ]);
     expect(document.querySelectorAll("#villageSvg .vreserved")).toHaveLength(spring.slots.length - spring.routes.length);
   });

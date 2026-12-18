@@ -148,10 +148,12 @@ describe("after Primrose Lane", () => {
   it("Continue shows the Route complete card, and Next route still works", () => {
     nextBtn().click();
     expect(door()).toBeNull();
-    expect(document.querySelector("[inert]")).toBeNull();
+    expect(Array.from(document.querySelectorAll("[inert]"), (el) => el.id)).toEqual(["board"]);
+    expect($("done").contains(document.activeElement)).toBe(true);
     expect($("done").hidden).toBe(false);
     expect($("done").innerHTML).toMatch(/3 of 3/);
     document.querySelector<HTMLButtonElement>('#done [data-act="next"]')!.click();
+    expect(document.querySelector("[inert]")).toBeNull();
     expect(bp.G!.li).toBe(1);
     expect(bp.G!.phase).toBe("sort");
   });

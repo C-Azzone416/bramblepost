@@ -6,7 +6,7 @@ This is the spring playtest: five routes in Thistledown, with pars checked by a 
 
 ## Run it
 
-You need Node 22 or newer (`node -v` to check; there's an `.nvmrc` if you use nvm).
+You need Node >=22.22 or newer (`node -v` to check; there's an `.nvmrc` if you use nvm).
 
 ```sh
 npm install

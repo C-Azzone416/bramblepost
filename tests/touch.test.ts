@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ROUTES } from "../src/levels";
 import { SUN, apply } from "../src/engine";
+import { ROUND_KEY } from "../src/save/keys";
 import { MB, MX, MY, T, TILT, projY } from "../src/ui/draw";
 import { MIN_TARGET_PX, OVERFLOW_PX, hitExtent } from "../src/ui/board";
 import type { GameApi } from "../src/ui/game";
@@ -64,6 +65,7 @@ beforeAll(() => {
 });
 afterAll(() => bp?.dispose());
 beforeEach(async () => {
+  localStorage.removeItem(ROUND_KEY); // from the start, not from the last test's half-played round (#207)
   Object.assign(ctm, { a: 1, d: 1, e: 0, f: 0 });
   tiltOn = false;
   nullCtm = false;

@@ -10,7 +10,8 @@ import { mountSettings } from "./settings";
 import { forgetMuted, reloadMuted } from "./sound";
 import { $ } from "./svg";
 import { isReturning, mountTitle, type Title, type TitleOptions } from "./title";
-import { loadSave } from "./save";
+import { halfPlayed } from "./round";
+import { loadSave, type SaveData } from "./save";
 import { ACTIVE_KEYS, getAdapter } from "../save";
 import { resetPlayerProgress } from "../save/transaction";
 import { NEIGHBOURHOODS } from "../village/data";
@@ -48,6 +49,8 @@ export function mountApp(root: HTMLElement, routes: Route[], opts: AppOptions = 
     map.show();
     map.focus();
   };
+  // A half-played first route counts too: the player needs Continue, and New Game must clear it (#207).
+  const hasProgress = (best: SaveData["best"]) => isReturning(best) || !!halfPlayed(routes);
   const game = startGame(routes, {
     ...gameOpts,
     onLeave: showMap,
@@ -120,7 +123,7 @@ export function mountApp(root: HTMLElement, routes: Route[], opts: AppOptions = 
   const reconcile = () => {
     game.reloadProgress();
     const best = loadSave().best;
-    const returning = isReturning(best);
+    const returning = hasProgress(best);
     title.setReturning(returning);
     if (returning) title.setProgress(campaignProgress(best));
     reloadMuted();
@@ -157,7 +160,7 @@ export function mountApp(root: HTMLElement, routes: Route[], opts: AppOptions = 
   });
   $("routesView").hidden = true;
   const best = loadSave().best;
-  const returning = isReturning(best);
+  const returning = hasProgress(best);
   title.setReturning(returning);
   if (returning) title.setProgress(campaignProgress(best));
   if (skipTitle) showMap();
@@ -191,7 +194,7 @@ export function mountApp(root: HTMLElement, routes: Route[], opts: AppOptions = 
       if (wasWelcoming) return showMap();
     } else {
       const best = loadSave().best;
-      title.setReturning(isReturning(best));
+      title.setReturning(hasProgress(best));
       title.setProgress(campaignProgress(best));
     }
     if (map.visible) map.show();

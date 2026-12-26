@@ -5,10 +5,10 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MX, MY, T, TILT, projY } from "../src/ui/draw";
 import { SUN, applyUnchecked, gustMove, parse, slide, solveOrder, step, type Move } from "../src/engine";
-import { PREFS_KEY } from "../src/save/keys";
+import { PREFS_KEY, ROUND_KEY } from "../src/save/keys";
 import { GUST_PREVIEW, TWIST_PREVIEW } from "../src/preview/twists";
 import { mountApp } from "../src/ui/mount";
 import type { GameApi } from "../src/ui/game";
@@ -37,6 +37,9 @@ const filler: Move[] = [
   { t: "row", y: 2, d: -1 },
 ];
 const leavesLeft = () => $("gustLeaves").querySelectorAll('use[href="#icoLeaf"]').length;
+
+// Each test opens its route from the start, not from the round the last test left half-played (#207).
+beforeEach(() => localStorage.removeItem(ROUND_KEY));
 
 beforeAll(async () => {
   localStorage.clear();

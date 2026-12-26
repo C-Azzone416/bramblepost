@@ -9,7 +9,6 @@ import {
   slide,
   step,
   SUN,
-  defaultOrder,
   deliverChain,
   LOW_TEA_WARNING,
   legal,
@@ -29,6 +28,7 @@ import { createBoard, type Anim } from "./board";
 import { T } from "./draw";
 import { createFinish } from "./finish";
 import { loadSave, refreshSave, type SaveData } from "./save";
+import { claimRound, clearFinished, clearRound, loadRound, newRound, saveRound, snapshot, type RoundOwner, type RoundState, type Snapshot } from "./round";
 import { createSatchel, houseOf } from "./satchel";
 import { reducedMotion } from "./motion";
 import { armSound, kettle, pluck } from "./sound";
@@ -44,16 +44,7 @@ export function routeLabel(id: string, index: number, villages: Neighbourhood[] 
 
 export type Phase = "sort" | "play" | "done" | "dry";
 
-interface Snapshot {
-  v: number[];
-  ids: number[];
-  moves: number;
-  next: number;
-  at: string;
-  got: Record<number, number>;
-}
-
-export interface GameState {
+export interface GameState extends RoundState {
   li: number;
   L: Route;
   P: Board;
@@ -79,7 +70,10 @@ export interface GameState {
 
 export interface GameApi {
   readonly G: GameState | null;
-  /** Direct jump for the campaign map and development tools; other player entry points gate before calling. */
+  /**
+   * Direct jump for the campaign map and development tools; other player entry points gate before calling.
+   * Carries on with this route's half-played save when there is one (#207).
+   */
   openLevel(i: number, keepScroll?: boolean): void;
   showHelp(): void;
   tryMove(m: Move): void;
@@ -176,10 +170,8 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   }
 
   /* ---------- game state ---------- */
-  function snapshot(): Snapshot {
-    const s = g();
-    return { v: s.v.slice(), ids: s.ids.slice(), moves: s.moves, next: s.next, at: s.at, got: { ...s.got } };
-  }
+  /** The save this round belongs to, claimed when it opens, so a reset or a swapped save is never written into. */
+  let owner: RoundOwner | null = null;
 
   /** Bumped whenever the game a walk belongs to goes away (leave, restart, open another route); stale delivery callbacks check it. */
   let run = 0;
@@ -193,46 +185,37 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   }
 
   function openLevel(i: number, keepScroll = false) {
+    open(i, keepScroll, loadRound(routes[i]));
+  }
+
+  /** Show route `i`, carrying on from `saved` or, without it, from the start. */
+  function open(i: number, keepScroll: boolean, saved: RoundState | null) {
     if (disposed) return;
     finishFlow.cancelAfterRoute();
     endRun();
     const L = routes[i];
-    const P = parse(L);
     clearToast();
-    G = {
-      li: i,
-      L,
-      P,
-      v: P.init.slice(),
-      ids: P.init.map((_, j) => j),
-      order: defaultOrder(L),
-      next: 0,
-      at: "P",
-      moves: 0,
-      got: {},
-      hist: [],
-      phase: "sort",
-      sel: -1,
-      busy: false,
-    };
+    owner = claimRound();
+    G = { ...(saved ?? newRound(L)), li: i, L, phase: saved ? "play" : "sort", sel: -1, busy: false };
     $("routesView").hidden = true;
     $("gameView").hidden = false;
     $("routeNum").textContent = routeLabel(L.id, i) + (L.sunday ? " · Sunday puzzle" : "");
     $("routeName").textContent = L.name;
     $("done").hidden = true;
     board.build();
+    if (saved) board.resetPip(saved.at);
     render();
     if (!keepScroll) scrollTop();
     // Let the view paint, but never take focus back after the player moves it,
     // the route is replaced, or this game is disposed.
     const target = $("board");
-    const owner = target.ownerDocument;
+    const doc = target.ownerDocument;
     let pending = true;
     const cancel = () => {
       if (!pending) return;
       pending = false;
       clearTimeout(timer);
-      owner.removeEventListener("focusin", cancel);
+      doc.removeEventListener("focusin", cancel);
       if (cancelRouteFocus === cancel) cancelRouteFocus = undefined;
     };
     const timer = setTimeout(() => {
@@ -248,7 +231,16 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
       }
     }, 30);
     cancelRouteFocus = cancel;
-    owner.addEventListener("focusin", cancel);
+    doc.addEventListener("focusin", cancel);
+    if (saved) resume(G);
+  }
+
+  /** Say that the route is being continued, or bring back the card the player left on. */
+  function resume(s: GameState) {
+    // Every parcel was home, but the page closed before the finish was stored: store it now.
+    if (s.next >= s.order.length) finishFlow.finish();
+    else if (outOfTea(s.moves, s.L.par, s.next, s.order.length)) finishFlow.showOutOfTea();
+    else toast(`Carrying on from ${s.moves} ${s.moves === 1 ? "move" : "moves"}.`, 4000);
   }
 
   function scrollTop() {
@@ -299,7 +291,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
       }
       return;
     }
-    s.hist.push(snapshot());
+    s.hist.push(snapshot(s, m));
     const P = s.P;
     const anim: Anim = {};
     if (m.t === "r") anim.rot = { i: m.i, d: m.d };
@@ -318,6 +310,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     if (sun.length) anim.sun = sun;
     s.moves = n;
     if (s.phase === "sort") s.phase = "play";
+    saveRound(owner, s.L, s); // before any animation, so closing the page now loses nothing
     if (!gust) {
       settle(anim);
       return;
@@ -423,6 +416,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     s.at = h.at;
     s.got = h.got;
     s.phase = s.moves === 0 ? "sort" : "play";
+    saveRound(owner, s.L, s);
     $("done").hidden = true;
     board.resetPip(s.at);
     render();
@@ -433,19 +427,20 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     if (!G || G.busy) return;
     const keepOrder = G.order;
     const sel = G.sel;
-    openLevel(G.li, true);
+    clearRound(owner, G.L.id);
+    open(G.li, true, null);
     g().order = keepOrder;
     g().sel = sel;
     render();
   }
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
-  function toast(msg: string) {
+  function toast(msg: string, ms = 2200) {
     const t = $("toast");
     t.textContent = msg;
     t.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+    toastTimer = setTimeout(() => t.classList.remove("show"), ms);
   }
   function clearToast() {
     clearTimeout(toastTimer);
@@ -477,6 +472,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     opts,
     clearToast,
     renderSide: () => satchel.renderSide(),
+    stored: (s) => clearFinished(owner, s.L, s),
     openLevel,
     canPlay,
     restart,

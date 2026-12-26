@@ -55,6 +55,11 @@ Every pull request runs typecheck, tests and build in GitHub Actions (`.github/w
 - **Tea:** each move pours a cup. The pot holds par + 4. If it runs dry with post still in the satchel, Pip heads home for a fresh pot (Restart, or Undo the last move). Warnings show at 2 cups and the last cup.
 - **Village map:** the game opens on Thistledown. Each finished route stamps its lane with its best stars, and the next lane opens. Summer, autumn and winter wait under fog until their routes exist. "How to play" on the map opens the full route list.
 - **Stars:** 3 for par with a warm pie, 2 within par + 2 (a cold pie caps the route here), 1 for finishing before the pot runs dry. Best stars are saved in the browser's localStorage.
+- **Half-played route:** every move is saved, so a route left half way survives a reload, a closed page or a trip to the map. The map picks it out and its button reads **Continue route**; opening it brings back the board, tea, deliveries and every Undo step. One route is kept at a time: a move on another route replaces it. Finishing, **Restart**, New Game and Reset clear it.
+
+### How the half-played route is stored
+
+`src/ui/round.ts` keeps one value under `bramblepost-round-v1`: `{ route, board, reset, order, moves }`. Only the satchel order and the moves are stored, and loading replays them through `src/engine`. The save is ignored, and the route starts fresh, when it is damaged, holds a move the rules don't allow, was made on a different board (`board` is the grid, parcels, wind and par), or dates from before a reset (`reset`). It never touches best stars.
 
 ## After a route: the door scene
 
@@ -95,6 +100,7 @@ src/
     draw.ts           tile and Pip artwork
     cast.ts           neighbours and parcel looks
     save.ts           saved stars
+    round.ts          the half-played route: saved after each move, rebuilt by replaying it through the engine
     svg.ts            small DOM helpers
     mount.ts          puts sprites and layout on the page, starts the game
     layout.html       page markup
@@ -103,6 +109,8 @@ tests/
   engine.test.ts      rules and solver unit tests
   levels.test.ts      every route: stored solution works, par is the true minimum
   touch.test.ts       free touch selection, both turn buttons, mouse clicks and swipes
+  round.test.ts       the half-played route: save, continue, clear, damaged and old saves
+  phone/              real-browser phone pass, including a reload part way through a route
   ui.test.ts          plays the real page in jsdom (finish card, cold pie, out of tea, undo, saves)
   village.test.ts     map data, lane unlocking and the village save
   map.test.ts         plays the village map in jsdom (locked lanes, stamps, reload)

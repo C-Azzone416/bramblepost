@@ -53,4 +53,23 @@ describe("reachability traversal", () => {
       expect(reachableCrossings(p, p.init, "A")).toEqual([]);
     }
   });
+
+  it("collects a crossing when both endpoints were already discovered", () => {
+    const p = board(3, [
+      "m", "b", "m",
+      "m", "water", "m",
+      "m", "ice", "m",
+      "water", "water", "water",
+    ], [
+      E | S, 0, W | S,
+      N | S, 0, N | S,
+      N | E, 0, N | W,
+      0, 0, 0,
+    ], 1);
+    const before = JSON.stringify(p);
+    expect([...reachable(p, p.init, "A")]).toEqual([1, 2, 0, 5, 3, 8, 6, 7]);
+    expect(reachableCrossings(p, p.init, "A")).toEqual([{ cells: [7], axis: "h" }]);
+    expect(JSON.stringify(p)).toBe(before);
+  });
+
 });

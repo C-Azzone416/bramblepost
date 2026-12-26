@@ -43,3 +43,27 @@ it("bounds output and keeps keys and browser data out of the report", () => {
     slots: [["unknown"], ["missing"], ["style-content"], ["missing"], ["missing"], ["missing"]],
   });
 });
+
+it("separates resize writes from structural and unrelated changes without emitting DOM data", () => {
+  const left = ["svg", [], [["rect", [["x", "0"]], []]]];
+  const diff = (a: unknown, b: unknown) => snapshotDiff(
+    { a: JSON.stringify({ ...sample, tree: a }) },
+    { a: JSON.stringify({ ...sample, tree: b }) },
+  ).slots[0];
+  const element = (tag: string, key: string, value: string) => [tag, [[key, value]], []];
+  expect(diff(left, ["svg", [], [element("rect", "x", "1")]])).toEqual(["tree", "tree-rect-geometry"]);
+  expect(diff(left, ["svg", [], []])).toEqual(["tree", "tree-structure"]);
+  expect(diff(left, ["svg", [], [element("rect", "y", "0")]])).toEqual(["tree", "tree-attributes"]);
+  for (const key of ["x", "y", "width", "height"]) {
+    expect(diff(element("rect", key, "0"), element("rect", key, "1"))).toEqual(["tree", "tree-rect-geometry"]);
+    expect(diff(element("span", key, "0"), element("span", key, "1"))).toEqual(["tree", "tree-value"]);
+  }
+  expect(diff(element("rect", "class", "a"), element("rect", "class", "b"))).toEqual(["tree", "tree-class"]);
+  const mixed = (value: string) => ["div", [["style", value], ["private-key", value]], [[3, value]]];
+  expect(diff(mixed("a"), mixed("private-value"))).toEqual(["tree", "tree-style", "tree-value", "tree-text"]);
+  expect(diff(["div", [], []], element("div", "private-key", "b"))).toEqual(["tree", "tree-attributes"]);
+  expect(diff(left, ["svg", [], [element("span", "x", "1")]])).toEqual(["tree", "tree-structure"]);
+  expect(diff(left, ["svg", [], [["rect", [[]], []]]])).toEqual(["tree"]);
+  const large = ["svg", [], Array(8193).fill([3, "a"])];
+  expect(diff(large, ["svg", [], Array(8193).fill([3, "b"])])).toEqual(["tree"]);
+});

@@ -30,7 +30,14 @@ test("route 1: play part way, reload, continue and finish with three stars", asy
   await expect(moves).toContainText("1 move ");
   expect(await best(page)).toEqual({});
 
-  // Straight away: the first parcel may still be on its way.
+  // What the player sees of the round: the satchel, its lock, the tea and the next stop.
+  const seen = async () => ({
+    satchel: await page.locator("#plist").innerText(),
+    lock: await page.locator("#satchelState").innerText(),
+    tea: await page.locator("#cups").getAttribute("aria-label"),
+    banner: await page.locator("#bannerText").innerText(),
+  });
+  const before = await seen();
   await page.reload();
   await page.locator("#titleContinue").tap();
   await expect(page.locator("#mapStart")).toHaveText("Continue route");
@@ -38,7 +45,7 @@ test("route 1: play part way, reload, continue and finish with three stars", asy
   await expect(moves).toContainText("1 move ");
   await expect(page.locator("#toast")).toContainText("Carrying on from 1 move.");
   await expect(page.locator("#toast")).toHaveClass(/show/);
-  await expect(page.locator("#plist .pc.got")).toHaveCount(1);
+  expect(await seen()).toEqual(before);
   await expect(page.locator("#undoBtn")).toBeEnabled();
 
   // Undo reaches back past the reload, then the same turn again.

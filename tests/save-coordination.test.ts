@@ -188,7 +188,7 @@ describe("regular save coordination", () => {
     const afterRoute = vi.fn();
     const host = { G: s, g: () => s, routes: [s.L], opts: { afterRoute }, save: loadSave(),
       clearToast: vi.fn(), renderSide: vi.fn(), openLevel: vi.fn(), restart: vi.fn(), undo: vi.fn(),
-      backToRoutes: vi.fn(), canPlay: () => false };
+      backToRoutes: vi.fn(), stored: vi.fn(), canPlay: () => false };
     const write = store.setItem;
     store.setItem = () => {};
     createFinish(host).finish();
@@ -225,7 +225,7 @@ describe("regular save coordination", () => {
     app.map.hide();
     app.openLevel(1);
     const s = app.G!;
-    s.hist.push({ ...s });
+    s.hist.push({ ...s, move: { t: "row", y: 0, d: 1 } });
     s.moves = 4;
     expect(resetProgress()).toBe(true);
     // Exercise the actual finish host without replaying puzzle data.

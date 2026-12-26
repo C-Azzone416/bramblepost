@@ -40,6 +40,7 @@
 .vparcels .pico{width:38px;height:32px;border-radius:9px;background:#f7e9c6;display:grid;place-items:center;flex:none}
 .vparcels .pico svg{width:26px;height:22px}
 .vbest{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-family:var(--ui);font-weight:500;font-size:14px;color:var(--ink-soft);padding-top:8px;border-top:1px dashed var(--line)}
+.vhalf{margin:0;font-family:var(--ui);font-weight:600;font-size:14px;color:var(--ink)}
 .vbest .srow svg{width:24px;height:24px}
 .vbest.locked svg{width:20px;height:20px;flex:none}
 

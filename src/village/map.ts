@@ -8,6 +8,7 @@
 import "./village.css";
 import type { Route } from "../levels";
 import { NEIGHBOURS, PARCELS } from "../ui/cast";
+import { halfPlayed } from "../ui/round";
 import { loadSave } from "../ui/save";
 import { MIN_TARGET_PX } from "../ui/board";
 import { reducedMotion } from "../ui/motion";
@@ -101,6 +102,8 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
   const index = new Map(routes.map((r, i) => [r.id, i]));
   let progress = campaignProgress({});
   let selected: string | null = null;
+  /** The half-played route waiting in the save, as of the last refresh. */
+  let half: ReturnType<typeof halfPlayed> = null;
   let fresh: string[] = [];
   /** Spring completion also controls the existing path-complete styling. */
   let finished = false;
@@ -143,6 +146,7 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
 
   /* ---------- reading progress ---------- */
   function refresh() {
+    half = halfPlayed(routes);
     progress = campaignProgress(loadSave().best);
     finished = complete(0);
     const saved = loadCurrent().id;
@@ -155,6 +159,8 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
 
   function defaultLane(): string | null {
     const here = lanesNow();
+    // A half-played route comes first, so a returning player finds it at once (#207).
+    if (half && here.some((l) => l.id === half!.id && l.state !== "locked")) return half.id;
     if (progress.today && here.some((l) => l.id === progress.today)) return progress.today;
     const done = here.filter((l) => l.state === "done");
     return done.length ? done[done.length - 1].id : (here[0]?.id ?? null);
@@ -985,6 +991,10 @@ export function mountVillage(container: HTMLElement, routes: Route[], opts: Vill
             : "This lane is still overgrown.";
       best = `<div class="vbest locked" tabindex="-1" role="group" aria-labelledby="mapLaneName" aria-describedby="mapReason">${icon("icoLock", "0 0 24 24")}<span id="mapReason">${why}</span></div>`;
       act = `<button class="btn" type="button" id="mapStart" disabled>Locked</button>`;
+    }
+    if (half?.id === l.id && l.state !== "locked") {
+      best += `<p class="vhalf">Half-played · ${half.moves} ${half.moves === 1 ? "move" : "moves"} so far</p>`;
+      act = `<button class="btn red" type="button" id="mapStart">Continue route</button>`;
     }
     panel.innerHTML =
       `<span class="eyebrow">${SEASON_LABEL[l.hood.season]} · Route ${l.n}</span>` +

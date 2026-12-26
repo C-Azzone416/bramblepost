@@ -5,10 +5,11 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { allMoves, apply, canRotate, deliverChain, parse, solveOrder, teapot, type Move } from "../src/engine";
 import { markEndingSeen } from "../src/door/endingSave";
 import { ROUTES, type Route } from "../src/levels";
+import { ROUND_KEY } from "../src/save/keys";
 import { SAVE_KEY, loadSave, persist } from "../src/ui/save";
 import { createSatchel } from "../src/ui/satchel";
 import { mountApp, type App } from "../src/ui/mount";
@@ -48,6 +49,9 @@ function solveFromHere(L: Route, order: number[], maxDepth: number) {
 }
 const doneText = () => $("done").textContent ?? "";
 const starsLabel = () => document.querySelector("#done .big")?.getAttribute("aria-label");
+
+// Each test opens its route from the start, not from the round the last test left half-played (#207).
+beforeEach(() => localStorage.removeItem(ROUND_KEY));
 
 beforeAll(async () => {
   localStorage.clear();
@@ -232,7 +236,7 @@ describe("Mill Pond rules", () => {
     expect($("done").hidden).toBe(true);
   });
 
-  it.each(["fresh", "returning"])("nothing is saved for a round that ran dry (%s)", async (player) => {
+  it.each(["fresh", "returning"])("no stars are saved for a round that ran dry, and it can be continued (%s)", async (player) => {
     // Keep this case independent of both the campaign replays and the other dry-round tests.
     const prior = localStorage.getItem(SAVE_KEY);
     const seeded = player === "fresh" ? null : JSON.stringify({ best: { [L.id]: { stars: 3, moves: L.par } } });
@@ -247,7 +251,7 @@ describe("Mill Pond rules", () => {
       expect(localStorage.getItem(SAVE_KEY) === seeded).toBe(true);
       bp = mountApp(root, ROUTES);
       expect(localStorage.getItem(SAVE_KEY) === seeded).toBe(true);
-      expect($("titleContinue").hidden).toBe(player === "fresh");
+      expect($("titleContinue").hidden).toBe(false);
     } finally {
       setScores(prior);
       bp = mountApp(root, ROUTES);

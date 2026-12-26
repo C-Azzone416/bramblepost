@@ -180,10 +180,10 @@ export function needsOpenAll(hoodId: string, hoods: Neighbourhood[] = NEIGHBOURH
   return hoods.slice(0, Math.max(at, 0)).some((h) => !h.routes.length);
 }
 
-/** Every key of the save in `from`, as stored. A key that can't be read throws, so a copy is never silently short. */
+/** Every key of the save in `from`, as stored, with its reset marker (a half-played route only fits the save it was made in). A key that can't be read throws, so a copy is never silently short. */
 export function snapshot(from: StorageAdapter, keys: KeySet): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const k of keys.ALL_KEYS) {
+  for (const k of [...keys.ALL_KEYS, keys.RESET_KEY]) {
     const v = from.getItem(k);
     if (v !== null) out[k] = v;
   }

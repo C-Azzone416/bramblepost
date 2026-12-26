@@ -17,6 +17,8 @@ export interface FinishHost {
   readonly opts: GameOptions;
   clearToast(): void;
   renderSide(): void;
+  /** This round's finish is safely in the best stars, so there is nothing left to continue. */
+  stored(s: GameState): void;
   openLevel(i: number): void;
   canPlay(i: number): boolean;
   restart(): void;
@@ -49,6 +51,8 @@ export function createFinish(host: FinishHost) {
     ding();
     const run = ++afterRun;
     const complete = (result: SaveResult) => {
+      // Even if the player has left meanwhile.
+      if ((result === "first" || result === "replay") && s.phase === "done") host.stored(s);
       if (run !== afterRun || host.G !== s || s.phase !== "done") return;
       if (result === "reset") {
         // The storage event may never arrive. Retire this round synchronously

@@ -45,7 +45,9 @@ test("route 1: play part way, reload, continue and finish with three stars", asy
   await expect(moves).toContainText("1 move ");
   await expect(page.locator("#toast")).toContainText("Carrying on from 1 move.");
   await expect(page.locator("#toast")).toHaveClass(/show/);
-  expect(await seen()).toEqual(before);
+  // Name what differs, never its text: this output reaches the CI log.
+  const after = await seen();
+  expect(Object.keys(before).filter((k) => after[k as keyof typeof after] !== before[k as keyof typeof before])).toEqual([]);
   await expect(page.locator("#undoBtn")).toBeEnabled();
 
   // Undo reaches back past the reload, then the same turn again.

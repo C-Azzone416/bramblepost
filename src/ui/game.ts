@@ -240,7 +240,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     // Every parcel was home, but the page closed before the finish was stored: store it now.
     if (s.next >= s.order.length) finishFlow.finish();
     else if (outOfTea(s.moves, s.L.par, s.next, s.order.length)) finishFlow.showOutOfTea();
-    else toast(`Carrying on from ${s.moves} ${s.moves === 1 ? "move" : "moves"}. Restart begins again.`, 5000);
+    else toast(`Carrying on from ${s.moves} ${s.moves === 1 ? "move" : "moves"}.`, 4000);
   }
 
   function scrollTop() {

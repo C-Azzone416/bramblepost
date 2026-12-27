@@ -354,6 +354,13 @@ async function analyse(page: Page, view: string, wanted: Set<string>, mutate?: R
     if (m === "V" && mutate) await page.evaluate(ringMutation, mutate as RingMutation | "undo"); // a proof that the check fails: only the V render is damaged, the reference renders are not
     await page.evaluate(() => { for (const [e, l, t] of (window as unknown as { __ct: [Element, number, number][] }).__ct) { e.scrollLeft = l; e.scrollTop = t; } });
     await dbg("before " + m);
+    // The viewport and mode writes can leave SVG resize callbacks pending.
+    // Allow a render between frames before the first sample of each Help pass.
+    if (proof?.help && Object.keys(proof.help.dom).length === 0) {
+      await page.evaluate(() => new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }));
+    }
     if (proof?.help) proof.help.dom[m] = await helpDOM(page);
     // Fault controls affect only V; coverage/background/reference renders keep the production paint.
     const fault = m === "V" && proof?.fade ? await page.addStyleTag({ content: `${proof.fade}{opacity:.12!important}` }) : null;

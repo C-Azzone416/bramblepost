@@ -177,6 +177,16 @@ export function writeRaw(key: string, value: string, store?: Pick<StorageAdapter
   }
 }
 
+/** Remove one key, under the same rules as writeRaw: never touch data whose version is unknown or newer. */
+export function removeRaw(key: string): void {
+  try {
+    const a = getAdapter();
+    if (migrate(a).ok) a.removeItem(key);
+  } catch {
+    /* blocked storage: nothing to remove */
+  }
+}
+
 /**
  * Wipe all progress of the active pack (other packs' keys are never touched; sound and prefs are shared, so they go too, as before). Data keys go first; the version key is removed only if every data removal
  * succeeded, so surviving data is never left without its version marker. Returns whether everything

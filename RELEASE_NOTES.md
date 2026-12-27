@@ -1,3 +1,18 @@
+# 0.5.0
+
+## Saving and resuming
+- Continue a half-played route after reloading or closing the page. (#208)
+- Keep campaign saves consistent across browser tabs. (#202)
+
+## Controls
+- Improved navigation and board controls. (#202)
+
+## Under the hood
+- Aligned the documented Node.js minimum with the package requirement. (#203)
+- Shared the reachability traversal and added synthetic regression tests. (#204)
+- Added scoring tests for independent move limits and completion. (#205)
+- Added Help snapshot diagnostics that identify mismatched fields without logging browser data. (#206)
+
 # 0.4.0
 
 ## Look

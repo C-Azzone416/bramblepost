@@ -1,5 +1,9 @@
 # Bramblepost
 
+## Version 0.5.0
+
+Use the same site, browser and device to keep your completed routes and stars from 0.4.0. Version 0.5.0 also saves one unfinished route in browser storage. After a reload, choose **Continue** on the title screen, then **Continue route** on the map. Making a move on a different route replaces the unfinished one.
+
 A cosy tile-sliding puzzle. The hedgerows moved overnight, and Pip the hedgehog postman needs the lanes fixed before he can do his rounds. Turn and slide garden tiles until Pip can walk from door to door, in the order his satchel says, before the teapot runs dry.
 
 This is the spring playtest: five routes in Thistledown, with pars checked by a solver.

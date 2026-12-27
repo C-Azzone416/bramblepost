@@ -194,6 +194,21 @@ describe("tea and stars", () => {
     expect(outOfTea(6, 2, 1, 2)).toBe(true);
     expect(outOfTea(6, 2, 2, 2)).toBe(false); // finishing on the last cup still counts
   });
+
+  it("uses the supplied par at both score cutoffs", () => {
+    const par = 9;
+    expect(starsFor(par, par, false)).toBe(3);
+    expect(starsFor(par + 2, par, true)).toBe(2);
+  });
+
+  it("checks completion independently of the move limit", () => {
+    const par = 9;
+    const limit = 13;
+    const total = 3;
+    expect(outOfTea(limit - 1, par, total - 1, total)).toBe(false);
+    expect(outOfTea(limit + 1, par, total - 1, total)).toBe(true);
+    expect(outOfTea(limit + 1, par, total, total)).toBe(false);
+  });
 });
 
 

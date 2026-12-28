@@ -88,6 +88,7 @@ describe("the log and its hint", () => {
     expect([logs(), hints()]).toEqual([[0, 1], [1, 2]]);
     const shared = document.querySelector('#board [data-cell="4"]')!;
     expect(shared.querySelector(".log")).not.toBeNull();
+    expect(shared.querySelector(".loghint + .log")).not.toBeNull(); // painted under a log drifting in
     // the arrow sits clear of the log, without the outline that the log would hide
     expect(shared.querySelector(".loghint rect")).toBeNull();
     expect(shared.querySelector(".loghint path")!.getAttribute("transform")).toContain("-35");
@@ -128,6 +129,9 @@ describe("the drift", () => {
     bp.tryMove(turn); // row 4 to row 1
     expect(log().style.transform).toBe("translate(0px, -100px)");
     expect(rows(".leaving")).toEqual([3]);
+    // the incoming log is clipped at the board's top edge
+    expect(log().parentElement!.getAttribute("clip-path")).toBe("url(#logTop)");
+    expect(document.querySelector("#logTop rect")!.getAttribute("y")).toBe("-50");
     const gone = document.querySelector<SVGElement>("#board .leaving")!;
     await sleep(100);
     expect(gone.style.transform).toBe("translate(0px, 100px)");

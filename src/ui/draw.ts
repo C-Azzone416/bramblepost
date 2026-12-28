@@ -106,6 +106,8 @@ export function drawBed(g: Element, rnd: () => number): void {
 }
 
 export function drawWater(g: Element, P: Board, i: number): void {
+  // no lily pads in the log's lane: under a log or its hint they read as a smudge
+  const lily = (i * 7) % 3 === 0 && i % P.w !== P.level.log?.col;
   el("rect", { x: -50, y: -50, width: 100, height: 100, fill: "url(#waterG)" }, g);
   const x = i % P.w;
   // banks where the neighbour isn't water
@@ -119,7 +121,7 @@ export function drawWater(g: Element, P: Board, i: number): void {
     { d: "M-26 -24 q8 -6 16 0 t16 0 M-10 18 q8 -6 16 0 t16 0", stroke: "#e6f6fa", "stroke-width": 3, fill: "none", "stroke-linecap": "round", opacity: 0.75 },
     g,
   );
-  if ((i * 7) % 3 === 0) {
+  if (lily) {
     el("ellipse", { cx: 18, cy: -6, rx: 11, ry: 8, fill: "#5f8d3e" }, g);
     el("path", { d: "M18 -6 L28 -10", stroke: "#4c9fb8", "stroke-width": 2 }, g);
   }

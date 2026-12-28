@@ -94,6 +94,8 @@ export function createBoard(host: BoardHost) {
     const defs = el("defs", {}, svg);
     const cp = el("clipPath", { id: "boardClip" }, defs);
     el("rect", { x: MX, y: MY - 30, width: P.w * T, height: P.h * T + 30 }, cp);
+    // in a top-row cell's own coordinates: a wrapped log comes out from under the board's top edge, not over the rim
+    if (P.level.log) el("rect", { x: -60, y: -T / 2, width: 120, height: 2 * T }, el("clipPath", { id: "logTop" }, defs));
     // the tabletop: a soft shadow on the ground, the front edge (the board's thickness), and the grass bed on top
     const gh = P.h * T * TILT; // the grid's height on screen
     el("ellipse", { cx: W / 2, cy: MY + gh + EDGE + 26, rx: P.w * T * 0.54, ry: 20, fill: "#3b2a14", opacity: 0.3, filter: "url(#soft)" }, svg);
@@ -225,8 +227,9 @@ export function createBoard(host: BoardHost) {
       } else if (k === "water") {
         drawWater(tg, P, i);
         if (i % P.w === logCol) {
-          if (v[i]) drawLog(tg, reach.has(i));
+          // the hint goes underneath, so a log drifting into this cell passes over its arrow
           if (nextLogs.includes(Math.floor(i / P.w))) drawLogHint(tg, v[i] !== 0);
+          if (v[i]) drawLog(tg, reach.has(i));
         }
       } else if (k === "ice") {
         // a lit crossing: this ice cell is on a completed crossing, and the sheen runs along that crossing's own direction
@@ -463,6 +466,7 @@ export function createBoard(host: BoardHost) {
       const log = made[row * P.w + col].querySelector<SVGGElement>(".log")!;
       list.set(log, { tf: [`translate(0px,${-T}px)`] });
       if (row !== 0) continue;
+      el("g", { "clip-path": "url(#logTop)" }, made[col]).appendChild(log); // the clip sits still while the log moves
       const gone = drawLog(made[(P.h - 1) * P.w + col], false);
       gone.classList.add("leaving");
       gone.style.transform = "translate(0px,0px)";

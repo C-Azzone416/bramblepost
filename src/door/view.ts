@@ -88,9 +88,9 @@ export function showDoorScene(o: DoorOptions): DoorHandle {
     '<div class="door-cast" aria-hidden="true">' +
     '<svg class="door-pip" viewBox="0 0 360 340"><use href="#pip"/></svg>' +
     hostArt(scene) +
-    `<span class="door-cups">${icon("icoCup", "0 0 36 30")}${icon("icoCup", "0 0 36 30")}</span>` +
-    "</div>" +
     '<div class="door-table" aria-hidden="true"></div>' +
+    `<span class="door-cups">${icon("counter-cup", "0 0 64 48")}${icon("counter-cup", "0 0 64 48")}</span>` +
+    "</div>" +
     "</div>" +
     '<div class="door-box">' +
     '<h3 class="door-name" id="doorSpeaker"></h3>' +

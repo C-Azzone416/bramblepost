@@ -7,6 +7,9 @@
 ## Controls
 - Improved navigation and board controls. (#202)
 
+## Fixes
+- Fixed gaps and clipped paws across the cast and set the cups on the counter.
+
 ## Under the hood
 - Aligned the documented Node.js minimum with the package requirement. (#203)
 - Shared the reachability traversal and added synthetic regression tests. (#204)

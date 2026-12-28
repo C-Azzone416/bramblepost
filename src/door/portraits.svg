@@ -9,13 +9,13 @@
   </defs>
   <!-- ears -->
   <g>
-    <path d="M150 210 C 110 140, 96 40, 128 18 C 160 0, 186 90, 186 196Z" fill="url(#furR)"/>
+    <path data-part="ear" d="M150 210 C 110 140, 96 40, 128 18 C 160 0, 186 90, 186 196Z" fill="url(#furR)"/>
     <path d="M150 196 C 124 140, 118 60, 136 42 C 154 30, 170 100, 172 186Z" fill="url(#earIn)"/>
-    <path d="M250 196 C 268 120, 300 30, 338 34 C 372 40, 330 150, 282 214Z" fill="url(#furR)"/>
+    <path data-part="ear" d="M250 196 C 268 120, 300 30, 338 34 C 372 40, 330 150, 282 214Z" fill="url(#furR)"/>
     <path d="M262 190 C 282 124, 306 60, 330 56 C 350 56, 320 140, 280 196Z" fill="url(#earIn)"/>
   </g>
   <!-- cardigan body -->
-  <path d="M60 520 C 60 420, 110 360, 210 352 C 310 360, 362 420, 362 520Z" fill="url(#knit)"/>
+  <path data-part="body" d="M60 520 C60 416 106 334 210 332 C314 334 362 416 362 520Z" fill="url(#knit)"/>
   <path d="M210 360 L 176 520 M210 360 L 244 520" stroke="#a96f17" stroke-width="5" fill="none"/>
   <path d="M176 520 L 210 362 L 244 520Z" fill="#f4ecdf"/>
   <g fill="#7a3f1c"><circle cx="190" cy="420" r="7"/><circle cx="184" cy="470" r="7"/></g>
@@ -23,7 +23,7 @@
     <path d="M90 450 q10 -8 20 0 q10 8 20 0 M80 490 q10 -8 20 0 q10 8 20 0 q10 -8 20 0 M270 450 q10 -8 20 0 q10 8 20 0 M262 490 q10 -8 20 0 q10 8 20 0 q10 -8 20 0"/>
   </g>
   <!-- head -->
-  <ellipse cx="210" cy="262" rx="118" ry="108" fill="url(#furR)"/>
+  <ellipse data-part="head" cx="210" cy="262" rx="118" ry="108" fill="url(#furR)"/>
   <path d="M96 270 l-18 10 l16 4 l-14 12 l20 0 l-6 14 l22 -12Z M324 270 l18 10 l-16 4 l14 12 l-20 0 l6 14 l-22 -12Z" fill="#c9b49c"/>
   <path d="M186 158 C 190 140, 204 136, 208 150 C 212 134, 228 136, 230 156 C 216 150, 200 150, 186 158Z" fill="#e6d6c2"/>
   <path d="M130 200 C 150 172, 190 160, 220 160" stroke="#efe3d4" stroke-width="10" fill="none" stroke-linecap="round" opacity=".5"/>
@@ -60,22 +60,22 @@
     <linearGradient id="vestS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fb35a"/><stop offset="1" stop-color="#5f7d43"/></linearGradient>
   </defs>
   <!-- bushy tail, curling up behind the shoulder -->
-  <path d="M250 520 C 380 520, 420 430, 408 330 C 398 250, 416 190, 384 120 C 360 66, 300 40, 262 74 C 236 98, 252 138, 276 168 C 300 198, 300 240, 286 290 C 272 340, 230 380, 220 440Z" fill="url(#tailS)"/>
+  <path data-part="tail" d="M250 520 C 380 520, 420 430, 408 330 C 398 250, 416 190, 384 120 C 360 66, 300 40, 262 74 C 236 98, 252 138, 276 168 C 300 198, 300 240, 286 290 C 272 340, 230 380, 220 440Z" fill="url(#tailS)"/>
   <path d="M384 120 C 360 66, 300 40, 262 74 C 236 98, 252 138, 276 168" fill="none" stroke="#efe3d4" stroke-width="10" stroke-linecap="round" opacity=".55"/>
   <path d="M408 330 C 398 250, 416 190, 384 120" stroke="#7a3f1c" stroke-width="5" fill="none" stroke-linecap="round" opacity=".3"/>
   <g stroke="#7a3f1c" stroke-width="4" fill="none" stroke-linecap="round" opacity=".28"><path d="M300 74 q22 14 44 6 M328 140 q24 12 44 0 M336 210 q26 10 52 -2 M334 280 q26 10 54 -2 M316 360 q28 8 56 -8"/></g>
   <g stroke="#efe3d4" stroke-width="4" fill="none" stroke-linecap="round" opacity=".45"><path d="M276 110 q10 20 28 30 M300 250 q-4 30 -20 56"/></g>
   <!-- ears with tufts -->
   <g>
-    <path d="M132 196 C 100 140, 104 92, 132 70 C 160 96, 184 140, 190 190Z" fill="url(#furS)"/>
+    <path data-part="ear" d="M132 196 C 100 140, 104 92, 132 70 C 160 96, 184 140, 190 190Z" fill="url(#furS)"/>
     <path d="M142 184 C 122 146, 124 108, 134 94 C 152 116, 168 146, 172 182Z" fill="url(#earIn)"/>
-    <path d="M132 70 C 126 44, 138 30, 146 22 C 146 42, 150 58, 150 82Z" fill="#7a3f1c" opacity=".85"/>
-    <path d="M288 196 C 320 140, 316 92, 288 70 C 260 96, 236 140, 230 190Z" fill="url(#furS)"/>
+    <path d="M132 70 C 126 44, 138 30, 146 22 C 146 42, 146 58, 140 82Z" fill="#7a3f1c" opacity=".85"/>
+    <path data-part="ear" d="M288 196 C 320 140, 316 92, 288 70 C 260 96, 236 140, 230 190Z" fill="url(#furS)"/>
     <path d="M278 184 C 298 146, 296 108, 286 94 C 268 116, 252 146, 248 182Z" fill="url(#earIn)"/>
-    <path d="M288 70 C 294 44, 282 30, 274 22 C 274 42, 270 58, 270 82Z" fill="#7a3f1c" opacity=".85"/>
+    <path d="M288 70 C 294 44, 282 30, 274 22 C 274 42, 274 58, 280 82Z" fill="#7a3f1c" opacity=".85"/>
   </g>
   <!-- waistcoat body, shirt and collar -->
-  <path d="M60 520 C 60 420, 110 360, 210 352 C 310 360, 362 420, 362 520Z" fill="url(#vestS)"/>
+  <path data-part="body" d="M60 520 C60 416 106 334 210 332 C314 334 362 416 362 520Z" fill="url(#vestS)"/>
   <path d="M176 520 L 210 362 L 244 520Z" fill="#f4ecdf"/>
   <path d="M210 362 L 176 520 M210 362 L 244 520" stroke="#3f5a2a" stroke-width="5" fill="none"/>
   <path d="M184 366 L 210 400 L 236 366 L 210 356Z" fill="#fffaf2"/>
@@ -83,7 +83,7 @@
   <path d="M296 420 C 320 420, 330 450, 316 468" stroke="#d49a32" stroke-width="3" fill="none" opacity=".8"/>
   <circle cx="316" cy="470" r="9" fill="url(#gold)"/>
   <!-- head -->
-  <ellipse cx="210" cy="262" rx="112" ry="102" fill="url(#furS)"/>
+  <ellipse data-part="head" cx="210" cy="262" rx="112" ry="102" fill="url(#furS)"/>
   <path d="M104 282 l-18 10 l16 4 l-14 12 l20 0 l-6 14 l22 -12Z M316 282 l18 10 l-16 4 l14 12 l-20 0 l6 14 l-22 -12Z" fill="#b57d4a"/>
   <path d="M132 214 C 152 184, 190 172, 222 172" stroke="#efe3d4" stroke-width="10" fill="none" stroke-linecap="round" opacity=".4"/>
   <path d="M110 300 C 120 340, 160 364, 210 366 C 260 364, 300 340, 310 300 C 280 330, 140 330, 110 300Z" fill="#8a5a33" opacity=".35"/>
@@ -115,16 +115,16 @@
     <linearGradient id="dressM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f9cc0"/><stop offset="1" stop-color="#5a7aa3"/></linearGradient>
   </defs>
   <!-- tail curling past the apron -->
-  <path d="M330 520 C 380 500, 396 440, 372 408 C 360 392, 342 400, 352 416 C 366 440, 350 480, 312 500Z" fill="#e8b0a4"/>
+  <path data-part="tail" d="M330 520 C 380 500, 396 440, 372 408 C 360 392, 342 400, 352 416 C 366 440, 350 480, 312 500Z" fill="#e8b0a4"/>
   <!-- big round ears -->
   <g>
-    <ellipse cx="120" cy="170" rx="66" ry="72" fill="url(#furM)"/>
+    <ellipse data-part="ear" cx="120" cy="170" rx="66" ry="72" fill="url(#furM)"/>
     <ellipse cx="124" cy="172" rx="46" ry="52" fill="url(#earIn)"/>
-    <ellipse cx="300" cy="170" rx="66" ry="72" fill="url(#furM)"/>
+    <ellipse data-part="ear" cx="300" cy="170" rx="66" ry="72" fill="url(#furM)"/>
     <ellipse cx="296" cy="172" rx="46" ry="52" fill="url(#earIn)"/>
   </g>
   <!-- dress, apron, tape measure -->
-  <path d="M60 520 C 60 420, 110 360, 210 352 C 310 360, 362 420, 362 520Z" fill="url(#dressM)"/>
+  <path data-part="body" d="M60 520 C60 416 106 334 210 332 C314 334 362 416 362 520Z" fill="url(#dressM)"/>
   <path d="M142 520 C 136 450, 150 396, 176 372 L 244 372 C 270 396, 284 450, 278 520Z" fill="#f4ecdf"/>
   <path d="M176 372 L 168 340 M244 372 L 252 340" stroke="#f4ecdf" stroke-width="10" stroke-linecap="round"/>
   <path d="M176 372 C 190 384, 230 384, 244 372" stroke="#d9c6a6" stroke-width="4" fill="none"/>
@@ -135,7 +135,7 @@
   <g stroke="#e9b445" stroke-width="5" fill="none" stroke-linecap="round"><path d="M104 392 C 150 440, 180 400, 210 392 C 250 380, 280 430, 316 392"/></g>
   <g stroke="#a96f17" stroke-width="2" opacity=".7"><path d="M124 404 v8 M148 414 v8 M172 410 v8 M196 396 v8 M236 396 v8 M262 412 v8 M288 408 v8"/></g>
   <!-- head -->
-  <ellipse cx="210" cy="264" rx="108" ry="98" fill="url(#furM)"/>
+  <ellipse data-part="head" cx="210" cy="264" rx="108" ry="98" fill="url(#furM)"/>
   <path d="M130 214 C 150 184, 186 172, 220 172" stroke="#fffaf2" stroke-width="10" fill="none" stroke-linecap="round" opacity=".45"/>
   <path d="M112 300 C 122 338, 160 360, 210 362 C 260 360, 298 338, 308 300 C 280 326, 140 326, 112 300Z" fill="#a8907a" opacity=".35"/>
   <!-- pointed muzzle -->
@@ -167,14 +167,16 @@
     <linearGradient id="vestB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c4452e"/><stop offset="1" stop-color="#8c2f1d"/></linearGradient>
   </defs>
   <!-- the brother, on the right, a little taller -->
-  <g class="mole">
-    <path d="M214 520 C 214 420, 250 366, 312 358 C 374 366, 410 420, 410 520Z" fill="url(#vestB)"/>
-    <path d="M312 372 L 296 520 M312 372 L 328 520" stroke="#5e1d10" stroke-width="4" fill="none"/>
-    <path d="M296 520 L 312 372 L 328 520Z" fill="#f4ecdf"/>
-    <circle cx="282" cy="440" r="6" fill="#e9b445"/><circle cx="342" cy="440" r="6" fill="#e9b445"/>
-    <ellipse cx="312" cy="262" rx="88" ry="82" fill="url(#furB2)"/>
-    <path d="M232 214 C 250 188, 282 176, 312 176" stroke="#b79f8a" stroke-width="8" fill="none" stroke-linecap="round" opacity=".35"/>
-    <ellipse cx="238" cy="276" rx="9" ry="12" fill="url(#furB2)"/><ellipse cx="386" cy="276" rx="9" ry="12" fill="url(#furB2)"/>
+  <g data-actor="" class="mole">
+    <path data-part="body" d="M208 520 C208 422 211 354 267 327 Q312 302 357 327 C405 353 406 428 406 520Z" fill="url(#vestB)"/>
+    <path d="M274 319 Q312 308 350 319 L342 358 Q312 382 282 358Z" fill="#54423a"/>
+    <path d="M278 348 Q312 362 346 348 L325 406 L333 520 H291 L299 406Z" fill="#f4ecdf"/>
+    <path d="M276 337 L307 390 L300 421 L251 362 L265 359 L259 347Z M348 337 L317 390 L324 421 L373 362 L359 359 L365 347Z" fill="#a83825" stroke="#812919" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M259 347 L276 337 L304 385 M365 347 L348 337 L320 385" stroke="#db6245" stroke-width="4" fill="none" stroke-linejoin="round"/>
+    <g fill="#e9b445" stroke="#842f21" stroke-width="2"><circle cx="273" cy="420" r="7"/><circle cx="343" cy="420" r="7"/><circle cx="273" cy="453" r="7"/><circle cx="343" cy="453" r="7"/></g>
+    <ellipse data-part="head" cx="312" cy="262" rx="88" ry="82" fill="url(#furB2)"/>
+    <path d="M241 219 C257 197 281 187 308 187" stroke="#b79f8a" stroke-width="8" fill="none" stroke-linecap="round" opacity=".35"/>
+    <ellipse data-part="ear" cx="238" cy="276" rx="9" ry="12" fill="url(#furB2)"/><ellipse data-part="ear" cx="386" cy="276" rx="9" ry="12" fill="url(#furB2)"/>
     <path d="M276 292 C 280 270, 296 262, 312 262 C 330 262, 346 270, 350 292 C 348 322, 330 334, 312 334 C 294 334, 278 322, 276 292Z" fill="url(#snoutB)"/>
     <g stroke="#c9736e" stroke-width="2.5" stroke-linecap="round" opacity=".7"><path d="M300 278 l-4 -8 M312 276 v-10 M324 278 l4 -8"/></g>
     <path d="M312 304 v10 M312 314 q-10 10 -20 3 M312 314 q10 10 20 3" stroke="#7a3f1c" stroke-width="3" fill="none" stroke-linecap="round"/>
@@ -185,15 +187,22 @@
     <!-- a little soil on the head -->
     <g fill="#7a4d2a"><ellipse cx="330" cy="188" rx="12" ry="7" transform="rotate(-18 330 188)"/><circle cx="350" cy="196" r="4"/><circle cx="300" cy="184" r="3.5"/></g>
     <!-- big pink digging paw -->
-    <g><ellipse cx="396" cy="446" rx="24" ry="30" fill="url(#furB2)"/><ellipse cx="398" cy="470" rx="26" ry="16" fill="url(#snoutB)"/><g stroke="#f4ecdf" stroke-width="5" stroke-linecap="round"><path d="M384 480 l-2 10 M398 484 v11 M412 480 l3 10"/></g></g>
+    <path data-part="arm" d="M373 353 C394 360 405 390 405 419 Q391 437 358 425 L349 406 Q372 390 363 371Z" fill="url(#vestB)"/>
+    <path d="M363 377 Q365 390 349 406 L356 417" stroke="#812919" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M351 405 Q380 414 404 400 L405 418 Q387 432 356 423Z" fill="#842f21"/>
+    <path d="M357 412 Q382 420 400 409" fill="none" stroke="#db6245" stroke-width="3" stroke-linecap="round"/>
+    <ellipse data-part="paw" cx="378" cy="432" rx="27" ry="21" fill="url(#furB2)"/>
+    <ellipse data-part="pad" cx="377" cy="444" rx="25" ry="14" fill="url(#snoutB)"/>
+    <path data-part="claw" fill="none" d="M362 451 l-3 10 M377 454 v10 M392 450 l4 10" stroke="#f4ecdf" stroke-width="5" stroke-linecap="round"/>
   </g>
   <!-- Bert, on the left in front -->
-  <g class="mole">
-    <path d="M0 520 C 0 420, 44 368, 118 360 C 192 368, 236 420, 236 520Z" fill="#5a7aa3"/>
+  <g data-actor="" class="mole">
+    <path data-part="body" d="M14 520 C14 406 24 331 118 324 C212 331 234 411 234 520Z" fill="#5a7aa3"/>
+    <path d="M76 319 Q118 309 160 319 L168 367 Q120 396 68 367Z" fill="#5e4a3d"/>
     <path d="M42 520 C 44 464, 66 424, 92 408 L 144 408 C 170 424, 192 464, 194 520Z" fill="#7f9cc0"/>
     <path d="M92 408 L 84 372 M144 408 L 152 372" stroke="#7f9cc0" stroke-width="12" stroke-linecap="round"/>
     <g fill="#e9b445"><circle cx="92" cy="410" r="8"/><circle cx="144" cy="410" r="8"/></g>
-    <ellipse cx="118" cy="264" rx="102" ry="94" fill="url(#furB)"/>
+    <ellipse data-part="head" cx="118" cy="264" rx="102" ry="94" fill="url(#furB)"/>
     <path d="M40 220 C 60 188, 94 174, 126 174" stroke="#b79f8a" stroke-width="9" fill="none" stroke-linecap="round" opacity=".35"/>
     <path d="M78 300 C 84 272, 102 262, 118 262 C 136 262, 154 272, 160 300 C 158 334, 138 346, 118 346 C 98 346, 80 334, 78 300Z" fill="url(#snoutB)"/>
     <g stroke="#c9736e" stroke-width="2.5" stroke-linecap="round" opacity=".7"><path d="M104 278 l-5 -9 M118 276 v-11 M132 278 l5 -9"/></g>
@@ -207,11 +216,17 @@
     <path d="M30 214 C 58 190, 86 184, 118 184 C 150 184, 176 190, 206 214 C 176 200, 150 198, 118 198 C 86 198, 58 200, 30 214Z" fill="#5c3a1f"/>
     <circle cx="118" cy="126" r="8" fill="#5c3a1f"/>
     <!-- scarf -->
-    <path d="M46 352 C 80 384, 160 384, 190 352 C 196 372, 176 394, 118 396 C 60 394, 40 372, 46 352Z" fill="url(#scarfB)"/>
-    <path d="M150 380 C 156 420, 150 440, 140 456 L 164 456 C 176 430, 180 404, 176 380Z" fill="url(#scarfB)"/>
-    <g stroke="#a96f17" stroke-width="3" opacity=".6"><path d="M146 436 h22 M148 446 h22"/></g>
+    <path d="M51 340 C87 363 152 366 185 340 C199 375 172 390 118 390 C64 390 37 375 51 340Z" fill="url(#scarfB)"/>
+    <path d="M151 373 Q170 367 179 375 C187 406 178 435 166 456 L139 449 Q158 410 151 373Z" fill="url(#scarfB)"/>
+    <path d="M149 429 l24 6 M145 439 l24 6" stroke="#a96f17" stroke-width="3" opacity=".7"/>
     <!-- Bert's pink digging paw, raised in a wave -->
-    <g><ellipse cx="22" cy="414" rx="22" ry="28" fill="url(#furB)"/><ellipse cx="22" cy="390" rx="24" ry="16" fill="url(#snoutB)"/><g stroke="#f4ecdf" stroke-width="5" stroke-linecap="round"><path d="M10 382 l-4 -9 M22 376 v-11 M34 382 l5 -9"/></g></g>
+    <path data-part="arm" d="M63 372 C88 389 89 432 62 445 C32 460 13 424 14 390 L50 379 L55 393Z" fill="#507099"/>
+    <path d="M65 385 C79 414 69 447 42 445" stroke="#405e86" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M13 390 L57 380 L62 399 Q42 415 16 410Z" fill="#7f9cc0"/>
+    <path d="M19 404 Q39 407 57 396" fill="none" stroke="#a9c2de" stroke-width="3" stroke-linecap="round"/>
+    <ellipse data-part="paw" cx="35" cy="374" rx="25" ry="28" fill="url(#furB)" transform="rotate(-12 35 374)"/>
+    <ellipse data-part="pad" cx="33" cy="362" rx="23" ry="16" fill="url(#snoutB)" transform="rotate(-12 33 362)"/>
+    <path data-part="claw" fill="none" d="M19 358 l-6 -11 M31 351 l-3 -12 M44 351 l1 -12" stroke="#f4ecdf" stroke-width="5" stroke-linecap="round"/>
   </g>
 </symbol>
 </defs></svg>

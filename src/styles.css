@@ -89,7 +89,7 @@ kbd{font-family:var(--ui);font-weight:600;font-size:12px;background:var(--ink);c
 .help{grid-area:help;min-width:0}
 .stage{position:relative;background:radial-gradient(120% 90% at 50% 0%,var(--sky-hi) 0%,var(--sky-lo) 60%);border-radius:26px;padding:6px;box-shadow:inset 0 0 0 1px var(--field-2)}
 #board{overflow:visible;display:block;width:100%;height:auto;max-height:min(78vh,760px);touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;border-radius:22px}
-#tileStatus{position:absolute;width:1px;height:1px;white-space:nowrap;overflow:hidden;opacity:0;pointer-events:none}
+#tileStatus,#logStatus{position:absolute;width:1px;height:1px;white-space:nowrap;overflow:hidden;opacity:0;pointer-events:none}
 #board[aria-hidden="true"]{pointer-events:none}
 #board:focus-visible{outline:3px solid var(--navy);outline-offset:-3px}
 .banner{font-size:15px;color:var(--ink);background:var(--card);border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;min-height:46px}

@@ -30,7 +30,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { compareHelpReferences, compareReferenceFault, helpDOM, REFERENCES, type HelpProof } from "./reference-proof";
-import { apply, deliverChain, defaultOrder, parse, SUN } from "../../src/engine";
+import { deliverChain, defaultOrder, parse, solveOrder, step, SUN } from "../../src/engine";
 import { SPRING } from "../../src/levels/spring";
 import { AUTUMN } from "../../src/levels/autumn";
 import { SUMMER } from "../../src/levels/summer";
@@ -589,24 +589,25 @@ async function newGameToMap(page: Page) {
 }
 
 /**
- * A board state that shows both a lock and a check, worked out from the route data and the engine, not from the page: the last spring
- * route with its satchel in the solution order; after the solution's first delivery the signed letter's gate is still latched, so the
- * board has a check on the delivered house and a lock on the signed letter's. `moves` are played up to that point.
+ * A board state that shows both a lock and a check, worked out from the route data and the engine, not from the page: Hollow Lane
+ * with its satchel in the solution order, played by the shortest line that makes the first delivery alone. The signed letter's gate
+ * is then still latched, so the board has a check on the delivered house and a lock on the signed letter's.
  */
 const lockedSigned = (L: (typeof SPRING)[number], order: readonly number[], delivered: number) => {
   const got = new Set(order.slice(0, delivered));
   return L.parcels.filter((p, k) => p.kind === "signed" && !got.has(k) && ![...got].some((g) => L.parcels[g].to === p.key)).length; // a signed letter waits for its key holder's post
 };
 function boardPlan() {
-  const L = SPRING.find((r) => r.id === "lastround")!;
+  const L = SPRING.find((r) => r.id === "hollow")!;
   const P = parse(L);
   const order = L.solution.order;
   const start = defaultOrder(L);
   let v = P.init.slice();
   let delivered = 0;
   const moves: typeof L.solution.moves = [];
-  for (const m of L.solution.moves) {
-    v = apply(P, v, m);
+  const first = solveOrder(parse({ ...L, parcels: [L.parcels[order[0]]] }), [0], L.par).line!; // the stored solution never leaves a lock beside a check
+  for (const m of first) {
+    v = step(P, v, m, moves.length + 1);
     moves.push(m);
     delivered += deliverChain(P, v, order, delivered).length;
     if (delivered > 0 && lockedSigned(L, order, delivered) > 0) break;
@@ -785,7 +786,7 @@ test("rendered contrast: the maps and a board, in every season", async ({ page }
     await setSeason(page, s);
     await checkView(page, "thistledown", s, state, null, all, overlaps);
   }
-  // The board: Hollow Lane (the fifth route, open once the first four are finished) with its satchel in the solution order, played to the
+  // The board: Hollow Lane (the fourth route, open once the first three are finished) with its satchel in the solution order, played to the
   // first delivery, so a check and a lock are both on the board
   const plan = boardPlan();
   expect([plan.checks > 0, plan.locks > 0], "a board state that shows both a check and a lock").toEqual([true, true]);

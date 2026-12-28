@@ -49,7 +49,7 @@ export function solveOrder(P: Board, order: readonly number[], maxDepth: number,
       const sv = dec(sk);
       const snext = sk.charCodeAt(P.init.length);
       for (const m of allMoves(P, sv)) {
-        const v = lv.wind ? step(P, sv, m, depth, true) : applyUnchecked(P, sv, m);
+        const v = lv.wind || lv.log ? step(P, sv, m, depth, true) : applyUnchecked(P, sv, m);
         const got = deliverChain(P, v, order, snext);
         const nx = snext + got.length;
         let late = false;

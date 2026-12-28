@@ -52,6 +52,7 @@ Every pull request runs typecheck, tests and build in GitHub Actions (`.github/w
 
 - **Turn** a tile a quarter turn. On touch, tap to select for free, then tap **Turn left** or **Turn right**. Click to turn right with a mouse, or right-click to turn left. On the keyboard, arrows select and Q/R turn left/right. **Slide** a row or column one space with a swipe, the red arrows or Shift+arrow. The end tile wraps around.
 - **Rooted tiles** never slide: houses, the post office, trees and water. Slides skip over them. **Footbridges** turn but never slide. Flowerbeds slide but have no lane.
+- **Drifting logs:** some streams carry a log, lying across the water. After every turn or slide it moves one row down, and from the bottom row it comes back at the top. Deliveries are checked after it has moved. Pip can cross when lanes meet the log on both sides.
 - **Satchel order** is set before the first move and locks then. Pip sets off the moment the next stop connects. The cat always rides last. A signed letter's gate opens only after its key holder has had their post.
 - **Tea:** each move pours a cup. The pot holds par + 4. If it runs dry with post still in the satchel, Pip heads home for a fresh pot (Restart, or Undo the last move). Warnings show at 2 cups and the last cup.
 - **Village map:** the game opens on Thistledown. Each finished route stamps its lane with its best stars, and the next lane opens. Summer, autumn and winter wait under fog until their routes exist. "How to play" on the map opens the full route list.
@@ -60,7 +61,7 @@ Every pull request runs typecheck, tests and build in GitHub Actions (`.github/w
 
 ### How the half-played route is stored
 
-`src/ui/round.ts` keeps one value under `bramblepost-round-v1`: `{ route, board, reset, order, moves }`. Only the satchel order and the moves are stored, and loading replays them through `src/engine`. The save is ignored, and the route starts fresh, when it is damaged, holds a move the rules don't allow, was made on a different board (`board` is the grid, parcels, wind and par), or dates from before a reset (`reset`). It never touches best stars.
+`src/ui/round.ts` keeps one value under `bramblepost-round-v1`: `{ route, board, reset, order, moves }`. Only the satchel order and the moves are stored, and loading replays them through `src/engine`. The save is ignored, and the route starts fresh, when it is damaged, holds a move the rules don't allow, was made on a different board (`board` is the grid, parcels, wind, par and, on a route that has one, the log), or dates from before a reset (`reset`). It never touches best stars.
 
 ## After a route: the door scene
 
@@ -115,7 +116,7 @@ tests/
   ui.test.ts          plays the real page in jsdom (finish card, cold pie, out of tea, undo, saves)
   village.test.ts     map data, lane unlocking and the village save
   map.test.ts         plays the village map in jsdom (locked lanes, stamps, reload)
-tools/                level-design scripts (solve, budget, gen, scramble)
+tools/                level-design scripts (solve, budget, gen, scramble, log-check)
 ```
 
 ## Mobile wrapper notes
@@ -133,6 +134,8 @@ Nothing here builds an app. These are the points a Capacitor-style wrapper would
 1. Add an entry to `src/levels/spring.ts` (or a new season file, added to `ROUTES` in `src/levels/index.ts`), then give it a lane in `src/village/data.ts` (its id in a neighbourhood's `routes`, and a spot in `LANES`). Grid tokens are listed above `parse()` in `src/engine/board.ts`.
 2. Run `npm run solve -- <id>` and copy the par and the `solution` line it prints into the route.
 3. Run `npm test`. The level tests fail if the par or solution drift from what the solver finds.
+
+For a route with a drifting log, `npx tsx tools/log-check.ts <id>` reports whether the log matters and whether a wasted turn can be recovered from. The claims the Spring river routes make are listed in `tools/lib/log-check.ts` and proved by `npm run check-pars`.
 
 A new tile type or parcel rule goes in `src/engine` first (with a test), then its artwork in `src/ui/draw.ts` and `src/ui/sprites.svg`.
 

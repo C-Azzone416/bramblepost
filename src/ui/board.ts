@@ -1,8 +1,8 @@
 /** The board view: SVG drawing, Pip's walk, and tap / swipe (Pointer Events) and keyboard input. */
-import { BED, SUN, reachable, reachableCrossings, type Move } from "../engine";
+import { BED, SUN, logRows, reachable, reachableCrossings, type Move } from "../engine";
 import { createAmbient, spotFor, washSide, type Spot } from "./ambient";
 import { PARCELS } from "./cast";
-import { EDGE, LEAF_COLOURS, MB, MX, MY, T, TILT, TILT_TRANSFORM, boardHeight, cellXY, drawBed, drawBridge, drawFlecks, drawGrass, drawIce, drawLeaf, drawPath, drawWater, drawWindArrow, projY, screenXY } from "./draw";
+import { EDGE, LEAF_COLOURS, MB, MX, MY, T, TILT, TILT_TRANSFORM, boardHeight, cellXY, drawBed, drawBridge, drawFlecks, drawGrass, drawIce, drawLeaf, drawLog, drawLogHint, drawPath, drawWater, drawWindArrow, projY, screenXY } from "./draw";
 import type { GameState } from "./game";
 import { reducedMotion } from "./motion";
 import { NEIGHBOURHOODS, postOfficeSpriteOf } from "../village/data";
@@ -15,6 +15,8 @@ export interface Anim {
   slide?: { to: number; dx: number; dy: number; wrap?: boolean }[];
   /** Sunflower cells (where they are now) that just turned a quarter clockwise by themselves. */
   sun?: number[];
+  /** The river logs have just drifted one row down. */
+  drift?: boolean;
 }
 
 export interface BoardHost {
@@ -47,6 +49,9 @@ export function hitExtent(scale: number, inner: number, outer: number): { inner:
   const i = Math.min(inner, len);
   return { inner: i, outer: Math.min(outer, len - i) };
 }
+
+/** How long after a move a drifting log has surely stopped: Pip doesn't set off before this. */
+export const LOG_SETTLE_MS = 320;
 
 export function createBoard(host: BoardHost) {
   const g = () => host.g();
@@ -89,6 +94,8 @@ export function createBoard(host: BoardHost) {
     const defs = el("defs", {}, svg);
     const cp = el("clipPath", { id: "boardClip" }, defs);
     el("rect", { x: MX, y: MY - 30, width: P.w * T, height: P.h * T + 30 }, cp);
+    // in a top-row cell's own coordinates: a wrapped log comes out from under the board's top edge, not over the rim
+    if (P.level.log) el("rect", { x: -60, y: -T / 2, width: 120, height: 2 * T }, el("clipPath", { id: "logTop" }, defs));
     // the tabletop: a soft shadow on the ground, the front edge (the board's thickness), and the grass bed on top
     const gh = P.h * T * TILT; // the grid's height on screen
     el("ellipse", { cx: W / 2, cy: MY + gh + EDGE + 26, rx: P.w * T * 0.54, ry: 20, fill: "#3b2a14", opacity: 0.3, filter: "url(#soft)" }, svg);
@@ -193,6 +200,8 @@ export function createBoard(host: BoardHost) {
     layers.tops.innerHTML = "";
     layers.badges.innerHTML = "";
     drawWind();
+    const logCol = P.level.log?.col;
+    const nextLogs = logRows(P, s.moves + 1);
     const made: Record<number, SVGGElement> = {};
     live = [];
     for (let i = 0; i < P.w * P.h; i++) {
@@ -217,6 +226,11 @@ export function createBoard(host: BoardHost) {
         }
       } else if (k === "water") {
         drawWater(tg, P, i);
+        if (i % P.w === logCol) {
+          // the hint goes underneath, so a log drifting into this cell passes over its arrow
+          if (nextLogs.includes(Math.floor(i / P.w))) drawLogHint(tg, v[i] !== 0);
+          if (v[i]) drawLog(tg, reach.has(i));
+        }
       } else if (k === "ice") {
         // a lit crossing: this ice cell is on a completed crossing, and the sheen runs along that crossing's own direction
         drawIce(tg, P, i, rnd, lit.get(i) ?? null);
@@ -422,6 +436,7 @@ export function createBoard(host: BoardHost) {
     for (const s of a.slide ?? []) add(s.to, `translate(${s.dx}px,${s.dy}px)`, s.wrap);
     // the sunflower's quarter turn is clockwise: it starts a quarter back and swings round to where it is now
     for (const c of a.sun ?? []) add(c, "rotate(-90deg)");
+    if (a.drift) drift(made, list);
     for (const [t, e] of list) {
       t.style.transition = "none";
       t.style.transform = e.tf.join(" ");
@@ -437,6 +452,32 @@ export function createBoard(host: BoardHost) {
         }
       }),
     );
+  }
+
+  /**
+   * Each log glides in from the row above. One that wrapped comes in from above the board (clipped there), while a copy
+   * of it slides out past the bottom row, so no log ever travels back up.
+   */
+  function drift(made: Record<number, SVGGElement>, list: Map<SVGGElement, { tf: string[] }>) {
+    const s = g();
+    const P = s.P;
+    const col = P.level.log!.col;
+    for (const row of logRows(P, s.moves)) {
+      const log = made[row * P.w + col].querySelector<SVGGElement>(".log")!;
+      list.set(log, { tf: [`translate(0px,${-T}px)`] });
+      if (row !== 0) continue;
+      el("g", { "clip-path": "url(#logTop)" }, made[col]).appendChild(log); // the clip sits still while the log moves
+      const gone = drawLog(made[(P.h - 1) * P.w + col], false);
+      gone.classList.add("leaving");
+      gone.style.transform = "translate(0px,0px)";
+      frame(() =>
+        frame(() => {
+          gone.style.transition = "transform .22s cubic-bezier(.3,.8,.4,1)";
+          gone.style.transform = `translate(0px,${T}px)`;
+        }),
+      );
+      later(() => gone.remove(), LOG_SETTLE_MS);
+    }
   }
 
   /** A small shake on a tile that won't do what was asked (a sunflower that can't be turned by hand). Not under reduced motion. */

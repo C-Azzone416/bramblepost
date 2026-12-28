@@ -1,5 +1,5 @@
 /** Breadth-first solver with packed state records and numeric parent links. */
-import { allMoves, applyUnchecked, step } from "./board";
+import { allMoves, applyUnchecked, placeLogs, step } from "./board";
 import { deliverChain, validOrders } from "./satchel";
 import { FIELD_BITS, FIELD_MASK, SolverStates, TILE_BITS, TILE_MASK, TILES_PER_WORD } from "./solver-states";
 import type { Board, Move, SolveResult } from "./types";
@@ -32,6 +32,11 @@ export function solveOrder(P: Board, order: readonly number[], maxDepth: number,
     throw new Error(`Solver parcel progress must fit in ${FIELD_BITS} bits`);
   if (lv.wind && (!Number.isInteger(lv.wind.every) || lv.wind.every < 1 || lv.wind.every - 1 > FIELD_MASK))
     throw new Error(`Solver wind phase must fit in ${FIELD_BITS} bits, got period ${lv.wind.every}`);
+  if (lv.log && P.h - 1 > FIELD_MASK)
+    throw new Error(`Solver log phase must fit in ${FIELD_BITS} bits, got ${P.h} rows`);
+  // Wind and logs make the board depend on the move number; a level never has both.
+  const period = lv.wind ? lv.wind.every : lv.log ? P.h : 1;
+  const timed = !!(lv.wind || lv.log);
   const limits = order.map((k) => lv.parcels[k].limit ?? 99);
   const v0 = P.init.slice();
   if (deliverChain(P, v0, order, 0).length) return { par: -1 };
@@ -44,7 +49,7 @@ export function solveOrder(P: Board, order: readonly number[], maxDepth: number,
       for (let shift = 0; shift < TILE_BITS * TILES_PER_WORD && cell < cells.length; shift += TILE_BITS) packed |= v[cells[cell++]] << shift;
       key[word] = packed;
     }
-    key[tileWords] = (next & FIELD_MASK) | ((lv.wind ? depth % lv.wind.every : 0) << FIELD_BITS);
+    key[tileWords] = (next & FIELD_MASK) | ((depth % period) << FIELD_BITS);
     return key;
   };
   const states = new SolverStates(key.length);
@@ -69,13 +74,15 @@ export function solveOrder(P: Board, order: readonly number[], maxDepth: number,
   for (let depth = 1; depth <= maxDepth; depth++) {
     for (let id = first; id < end; id++) {
       const record = states.read(id);
+      // Stream cells are not in the key. Every board in this frontier is depth - 1 moves in, so the logs are too.
+      placeLogs(P, sv, depth - 1);
       for (let word = 0, cell = 0; word < tileWords; word++) {
         const packed = record[word];
         for (let shift = 0; shift < TILE_BITS * TILES_PER_WORD && cell < cells.length; shift += TILE_BITS) sv[cells[cell++]] = (packed >>> shift) & TILE_MASK;
       }
       const snext = record[tileWords] & FIELD_MASK;
       for (const m of allMoves(P, sv)) {
-        const v = lv.wind ? step(P, sv, m, depth, true) : applyUnchecked(P, sv, m);
+        const v = timed ? step(P, sv, m, depth, true) : applyUnchecked(P, sv, m);
         const got = deliverChain(P, v, order, snext);
         const nx = snext + got.length;
         let late = false;

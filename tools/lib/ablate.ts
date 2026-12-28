@@ -7,6 +7,8 @@
  *      sunflower every `@` becomes an ordinary tile with the same lanes, which can be rotated and slid like any other (so this also
  *                covers a fixed sunflower: an ordinary tile can do everything a fixed one can)
  *      bridge   every `=` becomes stream `~`: the crossing is gone
+ *      log      the log is removed, leaving open stream
+ *      drift    the log stays at its starting rows
  *  - "limit" rules only restrict, so removing one can only help; they matter if removing it lets SOME valid order of the
  *    relaxed puzzle solve strictly below par:
  *      pie      the pie becomes a plain parcel (no timer)
@@ -15,7 +17,7 @@
  */
 import { parse, solveOrder, validOrders, type Puzzle } from "../../src/engine";
 
-export type Rule = "ice" | "gust" | "sunflower" | "bridge" | "pie" | "signed" | "cat";
+export type Rule = "ice" | "gust" | "sunflower" | "bridge" | "log" | "drift" | "pie" | "signed" | "cat";
 export interface Ablation {
   rule: Rule;
   /** "help": no order may solve within par without it. "limit": some order must solve below par without it. */
@@ -35,6 +37,10 @@ export function ablations(p: Puzzle): Ablation[] {
   if (p.wind) out.push({ rule: "gust", mode: "help", puzzle: { ...p, wind: undefined } });
   if (t.some((c) => c[0] === "@")) out.push({ rule: "sunflower", mode: "help", puzzle: { ...p, grid: p.grid.map((r) => r.trim().split(/\s+/).map((c) => (c[0] === "@" ? c.slice(1) : c)).join(" ")) } });
   if (t.some((c) => c[0] === "=")) out.push({ rule: "bridge", mode: "help", puzzle: { ...p, grid: swap(/^=/, "~") } });
+  if (p.log) {
+    out.push({ rule: "log", mode: "help", puzzle: { ...p, log: undefined } });
+    out.push({ rule: "drift", mode: "help", puzzle: { ...p, log: { ...p.log, frozen: true } } });
+  }
   for (const rule of ["pie", "signed", "cat"] as const)
     if (p.parcels.some((q) => q.kind === rule)) out.push({ rule, mode: "limit", puzzle: { ...p, parcels: plain(p, rule) } });
   return out;

@@ -3,10 +3,14 @@ import { starsFor } from "../engine";
 import type { Route } from "../levels";
 import type { GameOptions, GameState } from "./game";
 import { ding } from "./sound";
-import { recordBest, refreshSave, withUnsaved, type SaveData, type SaveResult } from "./save";
+import { held, recordBest, refreshSave, withUnsaved, type SaveData, type SaveResult } from "./save";
 import { $, icon, starRow } from "./svg";
 
 const LOST = "It will be lost if you close or reload this page.";
+const UNSAVED = {
+  finish: `This result wasn’t saved. ${LOST}`,
+  ending: `Your stars are saved, but opening the next village isn’t. ${LOST}`,
+};
 
 export interface FinishHost {
   /** The current game. Only called where a route is open. */
@@ -89,8 +93,9 @@ export function createFinish(host: FinishHost) {
     status.textContent = "Saving…";
     record(s, n, afterRun, (result) => {
       button.disabled = false;
-      if (result === "failed") {
-        status.textContent = `Still not saved. ${LOST}`;
+      const kind = result === "failed" ? "finish" : held();
+      if (kind) {
+        status.textContent = `Still not saved. ${UNSAVED[kind]}`;
         button.focus();
         return;
       }
@@ -116,18 +121,23 @@ export function createFinish(host: FinishHost) {
     const canGoNext = host.canPlay(s.li + 1);
     const back = host.opts.onLeave ? "Village map" : "All routes";
     const d = $("done");
-    d.innerHTML =
-      `<div class="dcard" role="dialog" aria-labelledby="doneTitle"${unsaved ? ' aria-describedby="saveStatus"' : ""}><small>Route complete</small><h3 id="doneTitle">${L.name}</h3>` +
-      `<div class="big" aria-label="${n} of 3 stars">${starRow(n)}</div><p><b style="color:#fffaf0">${line}</b></p><p style="margin-top:6px">${why}</p>` +
-      (unsaved ? `<p id="saveStatus" role="alert" style="margin-top:6px">This result wasn’t saved. ${LOST}</p>` : "") +
-      '<div class="acts">' +
-      (canGoNext
-        ? '<button class="btn red" type="button" data-act="next">Next route</button>'
-        : `<button class="btn red" type="button" data-act="routes">${back}</button>`) +
-      `<button class="btn ghost" type="button" data-act="replay">${n < 3 ? "Try for three stars" : "Play again"}</button>` +
-      (canGoNext ? `<button class="btn ghost" type="button" data-act="routes">${back}</button>` : "") +
-      (unsaved ? '<button class="btn ghost" type="button" data-act="retry">Try saving again</button>' : "") +
-      "</div></div>";
+    // Built when it is shown: the closing scene, saved or not, plays first.
+    const show = () => {
+      const kind = unsaved ? "finish" : held();
+      d.innerHTML =
+        `<div class="dcard" role="dialog" aria-labelledby="doneTitle"${kind ? ' aria-describedby="saveStatus"' : ""}><small>Route complete</small><h3 id="doneTitle">${L.name}</h3>` +
+        `<div class="big" aria-label="${n} of 3 stars">${starRow(n)}</div><p><b style="color:#fffaf0">${line}</b></p><p style="margin-top:6px">${why}</p>` +
+        (kind ? `<p id="saveStatus" role="alert" style="margin-top:6px">${UNSAVED[kind]}</p>` : "") +
+        '<div class="acts">' +
+        (canGoNext
+          ? '<button class="btn red" type="button" data-act="next">Next route</button>'
+          : `<button class="btn red" type="button" data-act="routes">${back}</button>`) +
+        `<button class="btn ghost" type="button" data-act="replay">${n < 3 ? "Try for three stars" : "Play again"}</button>` +
+        (canGoNext ? `<button class="btn ghost" type="button" data-act="routes">${back}</button>` : "") +
+        (kind ? '<button class="btn ghost" type="button" data-act="retry">Try saving again</button>' : "") +
+        "</div></div>";
+      showCard(d, s, n);
+    };
     host.clearToast();
     // The card stays hidden while an after-route scene plays, then shows on Continue.
     if (host.opts.afterRoute) {
@@ -138,10 +148,10 @@ export function createFinish(host: FinishHost) {
       const cancel = host.opts.afterRoute(result, () => {
         if (run !== afterRun) return; // stale: the player already left or replayed
         cancelAfter = null;
-        if (host.G === s && s.phase === "done") showCard(d, s, n);
+        if (host.G === s && s.phase === "done") show();
       });
       if (run === afterRun && typeof cancel === "function") cancelAfter = cancel;
-    } else showCard(d, s, n);
+    } else show();
   }
 
   function showCard(d: HTMLElement, s: GameState, n = 0) {

@@ -65,8 +65,20 @@ export function markEndingSeen(store?: Store | null, route?: string): void {
     writeRaw(ENDING_KEY, JSON.stringify(mark(parse(readRaw(ENDING_KEY, store)), route)), store);
     return;
   }
-  // Save it along with any earlier ones that couldn't be.
-  const routes = [...new Set([...unsaved(), route ?? ""])];
+  write([...new Set([...unsaved(), route ?? ""])]); // with any earlier ones that couldn't be saved
+}
+
+/** Try again to save this session's unsaved scenes. */
+export function saveHeldEndings(): void {
+  const routes = unsaved();
+  if (routes.length) write(routes);
+}
+
+/** Whether a scene read this session is still only in memory. */
+export const endingHeld = () => unsaved().length > 0;
+
+/** Save these scenes, holding them all if the write can't be confirmed. */
+function write(routes: string[]): void {
   const adapter = getAdapter();
   try {
     // Read directly: never replace the stored value after a failed read.

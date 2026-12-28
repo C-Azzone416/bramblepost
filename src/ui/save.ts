@@ -4,6 +4,7 @@ import { ACTIVE_KEYS, STARS_KEY } from "../save/keys";
 import { migrate, migratedReader, writeRaw } from "../save/core";
 import { getAdapter, type StorageAdapter } from "../save/adapter";
 import { progressTransaction } from "../save/transaction";
+import { endingHeld, saveHeldEndings } from "../door/endingSave";
 import { dropUnsaved, forgetSession, holdUnsaved, holdUnsavedEndings, unsavedFor, unsavedGeneration } from "../save/session";
 
 export const SAVE_KEY = STARS_KEY;
@@ -133,6 +134,7 @@ export type SaveResult = "first" | "replay" | "reset" | "failed";
 
 /**
  * Merge this finish, and any this session couldn't save, into a fresh snapshot under the same lock as reset.
+ * Once it is stored, unsaved closing scenes are written too.
  * A "failed" finish is held for this session; `save` only ever gains confirmed records.
  */
 export function recordBest(save: SaveData, id: string, stars: number, moves: number): SaveResult | Promise<SaveResult> {
@@ -169,6 +171,7 @@ export function recordBest(save: SaveData, id: string, stars: number, moves: num
       if (held) holdUnsaved(null);
       save.best = next;
       snapshots.set(save, { adapter: owner, reset, stored: true });
+      saveHeldEndings();
       return known ? "replay" : "first";
     } catch {
       // Don't acknowledge an in-memory best until the write is confirmed.
@@ -181,6 +184,11 @@ export function recordBest(save: SaveData, id: string, stars: number, moves: num
 /** `best` plus the finishes this session couldn't save: what the player has done so far. */
 export function withUnsaved(best: Record<string, Best>): Record<string, Best> {
   return merge(best, unsavedFor(getAdapter())?.best);
+}
+
+/** What is only in memory: finishes, else closing scenes, else nothing. */
+export function held(): "finish" | "ending" | null {
+  return unsavedFor(getAdapter()) ? "finish" : endingHeld() ? "ending" : null;
 }
 
 /** Whether this route's finish is only held in memory. */

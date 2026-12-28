@@ -21,7 +21,7 @@ const real = getAdapter();
 let app: App;
 let root: HTMLElement;
 let store: ReturnType<typeof memoryAdapter>;
-let broken: "" | "write" | "read" | "ending";
+let broken: "" | "write" | "read" | "stars" | "ending";
 
 const boom = () => {
   throw new DOMException("no", "QuotaExceededError");
@@ -30,7 +30,7 @@ const boom = () => {
 function install() {
   const ls = {
     getItem: (k: string) => store.getItem(k),
-    setItem: (k: string, v: string) => (broken === "write" || (broken === "ending" && k === ENDING_KEY) ? boom() : store.setItem(k, v)),
+    setItem: (k: string, v: string) => (broken === "write" || (broken === "ending" && k === ENDING_KEY) || (broken === "stars" && k === STARS_KEY) ? boom() : store.setItem(k, v)),
     removeItem: (k: string) => store.removeItem(k),
   };
   vi.spyOn(window, "localStorage", "get").mockImplementation(() => (broken === "read" ? boom() : (ls as Storage)));
@@ -238,7 +238,7 @@ describe("a village's last route and its closing scene", () => {
   const scenes = () => vi.mocked(letters.showLetter).mock.calls.filter(([o]) => o.letter.id.startsWith("ending:"));
 
   /** Every earlier spring lane finished, then the last one played with the campaign's after-route hook. */
-  async function finishVillage(fault: "write" | "read" | "ending") {
+  async function finishVillage(fault: "write" | "read" | "stars" | "ending") {
     vi.spyOn(letters, "showLetter");
     broken = fault;
     for (const id of spring.slice(0, -1)) recordBest(loadSave(), id, 3, 9);
@@ -292,5 +292,61 @@ describe("a village's last route and its closing scene", () => {
     expect(endingSeen(null)).toBe(false);
     markEndingSeen({ getItem: () => null, setItem: boom }, "elsewhere");
     expect(endingSeen(undefined, "elsewhere")).toBe(false);
+  });
+
+  /** A page reload: only what reached storage is left. */
+  function reload() {
+    dropUnsaved();
+    mount();
+  }
+
+  const faults = ["write", "stars", "ending"] as const;
+  const ways = ["retry", "a later route", "a replay"] as const;
+  describe.each(faults)("failing on %s", (fault) => {
+    it.each(ways)("then saved by %s: the village stays open after a reload", async (way) => {
+      await finishVillage(fault);
+      expect(status()!.textContent).toContain(fault === "ending" ? "Your stars are saved, but opening the next village isn’t." : "This result wasn’t saved.");
+      expect($("done").querySelector('[data-act="retry"]')).not.toBeNull();
+      broken = "";
+      const later = ROUTES.findIndex((r) => r.id === NEIGHBOURHOODS[1].routes[0]);
+      if (way === "retry") {
+        click("retry");
+        expect(status()!.textContent).toBe("Saved.");
+      } else {
+        const i = way === "a later route" ? later : last;
+        await solve(i);
+        await readThrough();
+        expect(status()).toBeNull();
+      }
+      reload();
+      expect(Object.keys(stored())).toEqual(expect.arrayContaining([...spring]));
+      expect(stored()[spring.at(-1)!].stars).toBe(3);
+      expect(lanes().every((l) => l.state === "done")).toBe(true);
+      expect(app.map.progress.hoods[1].state).toBe("open");
+      expect(app.map.progress.pending).toBeUndefined();
+    });
+  });
+
+  it("retry says nothing is saved while the closing scene still can't be", async () => {
+    await finishVillage("write");
+    broken = "ending";
+    click("retry");
+    expect(status()!.textContent).toBe("Still not saved. Your stars are saved, but opening the next village isn’t. It will be lost if you close or reload this page.");
+    expect($("done").querySelector<HTMLButtonElement>('[data-act="retry"]')!.hidden).toBe(false);
+    expect(Object.keys(stored())).toHaveLength(spring.length);
+    reload();
+    expect(app.map.progress.pending).toBe(spring.at(-1));
+  });
+
+  it.each(faults)("a reset between failing on %s and recovering leaves nothing behind", async (fault) => {
+    await finishVillage(fault);
+    broken = "";
+    expect(resetProgress()).toBe(true);
+    app.forgetProgress();
+    recordBest(loadSave(), spring[0], 3, 9);
+    expect(Object.keys(stored())).toEqual([spring[0]]);
+    expect(store.getItem(ENDING_KEY)).toBeNull();
+    reload();
+    expect(app.map.progress.hoods[1].state).toBe("locked");
   });
 });

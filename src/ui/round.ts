@@ -46,7 +46,8 @@ export function snapshot(s: RoundState, move: Move): Snapshot {
 }
 
 /** What the board and tea depend on. If any of it changes in an update, an older half-played save no longer fits. */
-const boardOf = (L: Route) => JSON.stringify([L.grid, L.parcels, L.wind ?? null, L.par]);
+// A log is added only when the level has one, so other routes' strings, and their half-played saves, stay as they were.
+const boardOf = (L: Route) => JSON.stringify([L.grid, L.parcels, L.wind ?? null, L.par, ...(L.log ? [L.log] : [])]);
 
 const whole = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
 

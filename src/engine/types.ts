@@ -27,6 +27,11 @@ export interface Parcel {
 /** The minimum a puzzle needs: a grid and a satchel. Used by the solver and level tools. */
 export interface Puzzle {
   wind?: { line: "row" | "col"; index: number; d: 1 | -1; every: number };
+  /**
+   * A log drifting down a river, lying east-west across column `col`. `starts` are the rows of the logs at move 0; each moves one
+   * row down after every move and wraps to the top. `frozen` keeps them at `starts`: only the rule ablations use it.
+   */
+  log?: { col: number; starts: number[]; frozen?: boolean };
   grid: string[];
   parcels: Parcel[];
 }
@@ -44,7 +49,7 @@ export type Move =
   | { t: "row"; y: number; d: Dir }
   | { t: "col"; x: number; d: Dir };
 
-/** A parsed board. `init` is the starting value of every cell (edges, BED, or 0). */
+/** A parsed board. `init` is the starting value of every cell (edges, BED, or 0; a stream cell under a log is E|W). */
 export interface Board {
   w: number;
   h: number;

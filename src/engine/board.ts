@@ -39,7 +39,7 @@ export function edgesToString(e: Edges): string {
  * Level grid tokens (space separated, one string per row):
  *   NS EW NE ES SW NW, NES ...   movable path tile with those lane ends
  *   *                            flowerbed (movable, no lane)
- *   ~                            stream (rooted)
+ *   ~                            stream (rooted); may carry a drifting log (level.log)
  *   #                            ice (rooted)
  *   T                            old tree (rooted)
  *   P                            post office (rooted)
@@ -105,6 +105,19 @@ export function parse(level: Puzzle): Board {
     if (wind.d !== 1 && wind.d !== -1) throw new Error(`Wind direction must be 1 or -1, got ${wind.d}`);
     if (!Number.isInteger(wind.every) || wind.every < 1) throw new Error(`Wind "every" must be a whole number of moves, 1 or more, got ${wind.every}`);
   }
+  const log = level.log;
+  if (log) {
+    if (wind) throw new Error("A level cannot have both wind and a log");
+    if (!Number.isInteger(log.col) || log.col < 0 || log.col >= w)
+      throw new Error(`Log column ${log.col} is out of range: the board has ${w} columns (0 to ${w - 1})`);
+    for (let y = 0; y < h; y++)
+      if (kind[y * w + log.col] !== "water") throw new Error(`Log column ${log.col} must be stream all the way down, but row ${y} is not "~"`);
+    if (!Array.isArray(log.starts) || !log.starts.length) throw new Error("A log needs at least one starting row");
+    if (!log.starts.every((r) => Number.isInteger(r) && r >= 0 && r < h))
+      throw new Error(`Log starting rows must be whole numbers from 0 to ${h - 1}, got ${JSON.stringify(log.starts)}`);
+    if (new Set(log.starts).size !== log.starts.length) throw new Error(`Log starting rows must be different, got ${JSON.stringify(log.starts)}`);
+    for (const y of log.starts) init[y * w + log.col] = E | W;
+  }
   const rowsM: number[][] = [];
   const colsM: number[][] = [];
   for (let y = 0; y < h; y++) {
@@ -126,6 +139,7 @@ export function edgesAt(P: Board, v: readonly number[], i: number): Edges {
   if (k === "m") return v[i] & 15;
   if (k === "bridge") return v[i];
   if (k === "b") return 15;
+  if (k === "water") return v[i]; // E|W under a log, otherwise 0
   return 0;
 }
 
@@ -318,10 +332,26 @@ export function gustMove(P: Board, moves: number): Exclude<Move, { t: "r" }> | n
   return wind.line === "row" ? { t: "row", y: wind.index, d: wind.d } : { t: "col", x: wind.index, d: wind.d };
 }
 
-/** Player move, sunflower turn, gust, then the caller checks delivery. `moves` is the number of this move (1 for the first). */
+/** The rows holding a log after `moves` moves (0 is the start), in the order of `starts`. Empty when the level has no log. */
+export function logRows(P: Board, moves: number): number[] {
+  const log = P.level.log;
+  if (!log) return [];
+  return log.starts.map((r) => (r + (log.frozen ? 0 : moves)) % P.h);
+}
+
+/** Put the logs where they are after `moves` moves, changing `v` in place. */
+export function placeLogs(P: Board, v: number[], moves: number): void {
+  const log = P.level.log;
+  if (!log) return;
+  for (let y = 0; y < P.h; y++) v[y * P.w + log.col] = 0;
+  for (const y of logRows(P, moves)) v[y * P.w + log.col] = E | W;
+}
+
+/** Player move, sunflower turn, then gust or log drift, then the caller checks delivery. `moves` is the number of this move (1 for the first). */
 export function step(P: Board, v: readonly number[], m: Move, moves: number, unchecked = false): number[] {
   if (!unchecked && !legal(P, v, m)) return v.slice();
   const o = applyUnchecked(P, v, m);
+  placeLogs(P, o, moves);
   const gust = gustMove(P, moves);
   return gust ? slide(P, o, gust) : o;
 }

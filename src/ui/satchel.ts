@@ -5,7 +5,7 @@ import "../letters/letters.css";
 import { LOW_TEA_WARNING, canRotate, orderProblem, teapot, type Parcel } from "../engine";
 import { NEIGHBOURS, PARCELS, type Neighbour } from "./cast";
 import type { GameState } from "./game";
-import { selectionText } from "./selection";
+import { logStatusText, selectionText } from "./selection";
 import { $, icon } from "./svg";
 
 export interface SatchelHost {
@@ -163,6 +163,9 @@ export function createSatchel(host: SatchelHost) {
       }
     }
     if ($("bannerText").textContent !== txt) $("bannerText").textContent = txt;
+    // Written as soon as the move lands, ahead of any delivery message. Stays empty on routes without a log.
+    const logs = logStatusText(s);
+    if ($("logStatus").textContent !== logs) $("logStatus").textContent = logs;
     if (!s.busy) {
       const description = selectionText(s);
       if ($("tileStatus").textContent !== description) $("tileStatus").textContent = description;

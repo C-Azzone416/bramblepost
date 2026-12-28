@@ -20,6 +20,7 @@
           <li><b>Touch:</b> Tap a tile to select it, then choose Turn left or Turn right. <b>Mouse:</b> Click to turn clockwise, or right-click to turn the other way.</li>
           <li><b>Swipe a row or column</b>, or tap the red arrows at the edges, to slide it one space. The end tile wraps around.</li>
           <li><b>Houses, the post office, trees, water and footbridges</b> never slide. Moving tiles step around them.</li>
+          <li><b>A log on the river</b> drifts down a row after every move and comes back at the top. Pip can cross it like a bridge.</li>
           <li><b>Pip sets off the moment the next stop connects</b>, so plan the satchel order before your first move.</li>
           <li><b>Each move pours a cup of tea.</b> Par earns three stars, a couple over earns two, and finishing before the pot runs dry earns one. If the last cup goes before the post is done, Pip heads home to brew a fresh pot and starts the route again. Undo and restart are free.</li>
         </ul>
@@ -46,6 +47,7 @@
         <div class="stage">
           <svg id="board" tabindex="0" role="application" aria-label="Route board. Arrow keys move the cursor, Q turns left, R turns right, Shift and an arrow slides a row or column, Z undoes." aria-describedby="tileStatus"></svg>
           <span id="tileStatus" role="status" aria-atomic="true"></span>
+          <span id="logStatus" role="status" aria-atomic="true"></span>
           <div class="toast" id="toast" role="status"></div>
           <div class="finish" id="done" hidden></div>
         </div>

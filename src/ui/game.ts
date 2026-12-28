@@ -24,7 +24,7 @@ import type { Route } from "../levels";
 import { NEIGHBOURHOODS, type Neighbourhood } from "../village/data";
 
 import { PARCELS } from "./cast";
-import { createBoard, type Anim } from "./board";
+import { LOG_SETTLE_MS, createBoard, type Anim } from "./board";
 import { T } from "./draw";
 import { createFinish } from "./finish";
 import { loadSave, refreshSave, type SaveData } from "./save";
@@ -279,6 +279,10 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
           toast("Sunflowers turn by themselves, after every move.");
           return;
         }
+        if (k === "water" && s.P.level.log && m.i % s.P.w === s.P.level.log.col && s.v[m.i]) {
+          toast("The log drifts by itself after every move.");
+          return;
+        }
         toast(
           k === "b"
             ? "Houses and the post office never move."
@@ -308,6 +312,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     // every sunflower has just turned a quarter by itself: the board swings it round
     const sun = s.v.map((x, i) => (P.kind[i] === "m" && x & SUN ? i : -1)).filter((i) => i >= 0);
     if (sun.length) anim.sun = sun;
+    if (P.level.log && !P.level.log.frozen) anim.drift = true;
     s.moves = n;
     if (s.phase === "sort") s.phase = "play";
     saveRound(owner, s.L, s); // before any animation, so closing the page now loses nothing
@@ -366,7 +371,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
     else if (!s.busy) satchel.renderSide(); // The animated gust already painted the board.
     if (chain.length) {
       const mine = run;
-      settleTimer = setTimeout(() => run === mine && runDeliveries(chain, 0), reducedMotion() ? 0 : 230);
+      settleTimer = setTimeout(() => run === mine && runDeliveries(chain, 0), reducedMotion() ? 0 : s.P.level.log ? LOG_SETTLE_MS : 230);
     } else {
       checkTea();
     }

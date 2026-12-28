@@ -173,6 +173,48 @@ export function drawBridge(g: Element, e: Edges, lit: boolean): void {
   el("rect", { x: 21, y: -46, width: 6, height: 92, rx: 3, fill: "#5c3a1f" }, inner);
 }
 
+/**
+ * A log floating east-west, bank to bank. Unlike the footbridge it is round: grain runs along it, with a cut end at each side
+ * and no planks or rails. `lit` is a log Pip can reach, in the lit bridge's golds. Its own group, so it can drift on its own.
+ */
+export function drawLog(parent: Element, lit: boolean): SVGGElement {
+  const g = el("g", { class: lit ? "log lit" : "log" }, parent) as SVGGElement;
+  const edge = lit ? "#8c5f14" : "#3f2613";
+  const grain = lit ? "#a8701a" : "#5c3a1f";
+  el("ellipse", { cx: 0, cy: 16, rx: 48, ry: 9, fill: "#1f5a70", opacity: 0.35 }, g);
+  el("rect", { x: -49, y: -20, width: 98, height: 40, rx: 14, fill: lit ? "#d99a2b" : "#84573a", stroke: edge, "stroke-width": 3 }, g);
+  el("path", { d: "M-34 -11 H32", stroke: lit ? "#ffe6a0" : "#b98a60", "stroke-width": 7, "stroke-linecap": "round" }, g);
+  el("path", { d: "M-32 1 H-6 M6 3 H30 M-22 11 H18", stroke: grain, "stroke-width": 2.6, "stroke-linecap": "round", fill: "none" }, g);
+  el("ellipse", { cx: -10, cy: -3, rx: 5, ry: 3.4, fill: grain }, g);
+  for (const cx of [-41, 41]) {
+    el("ellipse", { cx, cy: 0, rx: 8, ry: 19, fill: lit ? "#ffe6a0" : "#dcb67e", stroke: edge, "stroke-width": 2.4 }, g);
+    el("ellipse", { cx, cy: 0, rx: 3.6, ry: 10, fill: "none", stroke: grain, "stroke-width": 1.8 }, g);
+  }
+  return g;
+}
+
+/**
+ * Where a log drifts to next: a faint dashed outline of a log with a small down arrow. When another log still lies in the
+ * cell (`occupied`), only the arrow is drawn, on the clear water above that log.
+ */
+export function drawLogHint(parent: Element, occupied: boolean): void {
+  const g = el("g", { class: "loghint" }, parent);
+  if (!occupied)
+    el("rect", { x: -40, y: -19, width: 80, height: 38, rx: 14, fill: "#fffaf0", "fill-opacity": 0.16, stroke: "#173f50", "stroke-width": 3, "stroke-dasharray": "9 7", opacity: 0.7 }, g);
+  el(
+    "path",
+    {
+      d: "M-5 -11 H5 V-1 H12 L0 11 L-12 -1 H-5 Z",
+      transform: occupied ? "translate(0 -35) scale(.8)" : "",
+      fill: "#fffaf0",
+      stroke: "#173f50",
+      "stroke-width": 2.6,
+      "stroke-linejoin": "round",
+    },
+    g,
+  );
+}
+
 /** Pip's spines: same seeded recipe as the proposal art, drawn once into #pipSpines. */
 export function drawPipSpines(): void {
   const g = document.getElementById("pipSpines");

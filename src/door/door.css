@@ -27,7 +27,8 @@ body.door-open{overflow:hidden}
 
 /* Reserve 200px for the panel and focused button on short screens.
    The visible portrait height is (520 / 420 - .11) times its width after the counter covers the hem. */
-.door-cast{grid-area:cast;position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:center;gap:clamp(8px,4vw,60px);--counter:clamp(44px,min(7vw,12dvh),84px);--portrait-limit:max(80px,(100dvh - 200px - var(--counter))/1.13);--portrait-width:min(clamp(130px,24vw,300px),var(--portrait-limit));--overlap:calc(var(--portrait-width)*.11);padding-bottom:calc(var(--counter) - var(--overlap))}
+.door-cast{grid-area:cast;position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:center;gap:clamp(8px,4vw,60px);--cast-height:100vh;--counter:clamp(44px,min(7vw,var(--cast-height)*.12),84px);--portrait-limit:max(80px,(var(--cast-height) - 200px - var(--counter))/1.13);--portrait-width:min(clamp(130px,24vw,300px),var(--portrait-limit));--overlap:calc(var(--portrait-width)*.11);padding-bottom:calc(var(--counter) - var(--overlap))}
+@supports (height:100dvh){.door-cast{--cast-height:100dvh}}
 .door-pip{width:min(clamp(130px,26vw,300px),var(--portrait-limit)*1.1);height:auto;margin-bottom:calc(var(--overlap) - 2px);filter:drop-shadow(0 8px 10px rgba(43,36,16,.35))}
 .door-host{height:auto;filter:drop-shadow(0 8px 10px rgba(43,36,16,.35))}
 .door-host.portrait{width:var(--portrait-width)}

@@ -305,7 +305,7 @@ describe("a village's last route and its closing scene", () => {
   describe.each(faults)("failing on %s", (fault) => {
     it.each(ways)("then saved by %s: the village stays open after a reload", async (way) => {
       await finishVillage(fault);
-      expect(status()!.textContent).toContain(fault === "ending" ? "Your stars are saved, but opening the next village isn’t." : "This result wasn’t saved.");
+      expect(status()!.textContent).toContain(fault === "ending" ? "Your stars are saved, but finishing the village isn’t." : "This result wasn’t saved.");
       expect($("done").querySelector('[data-act="retry"]')).not.toBeNull();
       broken = "";
       const later = ROUTES.findIndex((r) => r.id === NEIGHBOURHOODS[1].routes[0]);
@@ -331,7 +331,7 @@ describe("a village's last route and its closing scene", () => {
     await finishVillage("write");
     broken = "ending";
     click("retry");
-    expect(status()!.textContent).toBe("Still not saved. Your stars are saved, but opening the next village isn’t. It will be lost if you close or reload this page.");
+    expect(status()!.textContent).toBe("Still not saved. Your stars are saved, but finishing the village isn’t. It will be lost if you close or reload this page.");
     expect($("done").querySelector<HTMLButtonElement>('[data-act="retry"]')!.hidden).toBe(false);
     expect(Object.keys(stored())).toHaveLength(spring.length);
     reload();

@@ -9,7 +9,7 @@ import { $, icon, starRow } from "./svg";
 const LOST = "It will be lost if you close or reload this page.";
 const UNSAVED = {
   finish: `This result wasn’t saved. ${LOST}`,
-  ending: `Your stars are saved, but opening the next village isn’t. ${LOST}`,
+  ending: `Your stars are saved, but finishing the village isn’t. ${LOST}`,
 };
 
 export interface FinishHost {

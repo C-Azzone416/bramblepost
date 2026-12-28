@@ -141,8 +141,8 @@ export const SPRING: Route[] = [
     blurb: "A signed letter, a latched gate and the cat, with a log drifting down the stream.",
     tag: "New: drifting log",
     teach: "The log moves one row down after every turn or slide and comes back at the top. Pip can cross when lanes meet it on both sides.",
-    grid: ["A SW ~ * EW", "EW NW ~ NS B", "P * ~ T EW", "* T ~ * NW", "* * ~ C *"],
-    log: { col: 2, starts: [2] },
+    grid: ["A SW ~ * EW", "EW NE ~ NS B", "P * ~ T EW", "* T ~ * NE", "* * ~ C *"],
+    log: { col: 2, starts: [3] },
     houses: { A: "burrow", B: "acorn", C: "mush" },
     parcels: [
       { to: "A", kind: "letter" },
@@ -155,9 +155,9 @@ export const SPRING: Route[] = [
       moves: [
         { t: "r", i: 4, d: 1 },
         { t: "r", i: 5, d: 1 },
-        { t: "r", i: 6, d: 1 },
         { t: "r", i: 8, d: 1 },
         { t: "r", i: 14, d: 1 },
+        { t: "r", i: 19, d: -1 },
         { t: "col", x: 4, d: 1 },
       ],
     },

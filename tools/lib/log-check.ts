@@ -6,7 +6,7 @@
  *  - mistimed():   after each prefix of the stored solution, waste one tile turn and ask recovers().
  *  - unproven():   what each Spring river route claims about its rules, checked exhaustively (run by check-pars).
  */
-import { allMoves, deliverChain, legal, parse, solveOrder, step, validOrders, type Board, type Move, type Puzzle } from "../../src/engine";
+import { allMoves, deliverChain, legal, parse, rotCCW, rotCW, solveOrder, step, validOrders, type Board, type Move, type Puzzle } from "../../src/engine";
 import { FIELD_BITS, SolverStates, TILE_BITS, TILE_MASK, TILES_PER_WORD } from "../../src/engine/solver-states";
 import type { Route } from "../../src/levels/types";
 import { ablations, bestPar, matters, type Rule } from "./ablate";
@@ -128,14 +128,16 @@ export interface Mistimed {
   survivable: number;
 }
 
-/** After each of 0 .. par-1 solution moves, try every tile turn other than the next solution move. */
+/** After each of 0 .. par-1 solution moves, try every tile turn that is not one of the solution's remaining moves. */
 export function mistimed(p: Puzzle, solution: { order: number[]; moves: Move[] }, spare = 4): Mistimed[] {
   const P = parse(p);
   const { order, moves } = solution;
   const budget = moves.length + spare;
   let s: Spot = { v: P.init.slice(), next: 0, moves: 0 };
   return moves.map((own, after) => {
-    const wasted = allMoves(P, s.v).filter((m) => m.t === "r" && JSON.stringify(m) !== JSON.stringify(own));
+    // A turn the solution still needs is only early, not wasted. (A straight tile turns the same either way.)
+    const needed = (m: Move) => m.t === "r" && moves.slice(after).some((x) => x.t === "r" && x.i === m.i && (x.d === m.d || rotCW(s.v[m.i]) === rotCCW(s.v[m.i])));
+    const wasted = allMoves(P, s.v).filter((m) => m.t === "r" && !needed(m));
     const survivable = wasted.filter((w) => recovers(P, order, play(P, order, s, w), budget, [...moves.slice(after), w])).length;
     s = play(P, order, s, own);
     return { after, turns: wasted.length, survivable };

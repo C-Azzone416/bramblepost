@@ -21,9 +21,10 @@ describe("spring river routes", () => {
     expect(unproven(route(id), SPRING_CLAIMS[id])).toEqual([]);
   }, 300_000);
 
-  it.each(LOGGED)("%s: can still be finished within the teapot after a wasted turn at any point", (id) => {
+  // par + 4 is the teapot; par + 2 still earns two stars, so a missed log does not drop the route to one.
+  it.each(LOGGED.flatMap((id) => [[id, 4], [id, 2]] as const))("%s: a wasted turn at any point still leaves a finish within par + %i", (id, spare) => {
     const L = route(id);
-    const rows = mistimed(L, L.solution);
+    const rows = mistimed(L, L.solution, spare);
     expect(rows.map((r) => r.after)).toEqual([...Array(L.par).keys()]);
     for (const r of rows) expect(r.survivable, `after ${r.after} moves`).toBeGreaterThan(0);
   });

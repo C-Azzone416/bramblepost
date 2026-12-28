@@ -25,9 +25,10 @@ body.door-open{overflow:hidden}
 .door-stamp{display:flex;gap:14px;align-items:center;transform:rotate(-2deg)}
 .door-stampart{width:62px;height:72px;flex:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
 
-/* Hide the bust hem behind the wood. Scale the overlap with the drawing, independent of scene height. */
-.door-cast{grid-area:cast;position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:center;gap:clamp(8px,4vw,60px);--portrait-width:clamp(130px,24vw,300px);--counter:clamp(44px,7vw,84px);--overlap:calc(var(--portrait-width)*.11);padding-bottom:calc(var(--counter) - var(--overlap))}
-.door-pip{width:clamp(130px,26vw,300px);height:auto;margin-bottom:calc(var(--overlap) - 2px);filter:drop-shadow(0 8px 10px rgba(43,36,16,.35))}
+/* Reserve 200px for the panel and focused button on short screens.
+   The visible portrait height is (520 / 420 - .11) times its width after the counter covers the hem. */
+.door-cast{grid-area:cast;position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:center;gap:clamp(8px,4vw,60px);--counter:clamp(44px,min(7vw,12dvh),84px);--portrait-limit:max(80px,(100dvh - 200px - var(--counter))/1.13);--portrait-width:min(clamp(130px,24vw,300px),var(--portrait-limit));--overlap:calc(var(--portrait-width)*.11);padding-bottom:calc(var(--counter) - var(--overlap))}
+.door-pip{width:min(clamp(130px,26vw,300px),var(--portrait-limit)*1.1);height:auto;margin-bottom:calc(var(--overlap) - 2px);filter:drop-shadow(0 8px 10px rgba(43,36,16,.35))}
 .door-host{height:auto;filter:drop-shadow(0 8px 10px rgba(43,36,16,.35))}
 .door-host.portrait{width:var(--portrait-width)}
 .door-cups{position:absolute;z-index:2;left:50%;bottom:calc(var(--counter)*.42);transform:translateX(-50%);display:flex;gap:clamp(6px,1.25vw,18px);color:#a83825}
@@ -68,7 +69,7 @@ body.door-open{overflow:hidden}
   .door-score strong,.door-stamp strong{font-size:19px}
   .door-stars svg{width:24px;height:24px}
   .door-stampart{width:48px;height:56px}
-  .door-cast{min-height:150px;padding-top:8px;--portrait-width:clamp(110px,36vw,170px)}
+  .door-cast{min-height:150px;padding-top:8px;--portrait-width:min(clamp(110px,36vw,170px),var(--portrait-limit))}
   .door-pip,.door-host.portrait{width:var(--portrait-width)}
   .door-box{padding:26px 16px 12px;border-radius:22px}
   .door-name{font-size:16px;left:16px;padding:6px 14px;top:-17px}

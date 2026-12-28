@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { allMoves, apply, canRotate, deliverChain, parse, solveOrder, teapot, type Move } from "../src/engine";
+import { allMoves, canRotate, deliverChain, parse, solveOrder, step, teapot, type Move } from "../src/engine";
 import { markEndingSeen } from "../src/door/endingSave";
 import { ROUTES, type Route } from "../src/levels";
 import { ROUND_KEY } from "../src/save/keys";
@@ -33,7 +33,7 @@ async function play(m: Move) {
 async function wasteTo(n: number) {
   while (G().moves < n && G().phase !== "dry") {
     const s = G();
-    const ms = allMoves(s.P, s.v).filter((m) => !deliverChain(s.P, apply(s.P, s.v, m), s.order, s.next).length);
+    const ms = allMoves(s.P, s.v).filter((m) => !deliverChain(s.P, step(s.P, s.v, m, s.moves + 1), s.order, s.next).length);
     if (!ms.length) break;
     await play(ms[0]);
   }
@@ -347,7 +347,7 @@ describe("delivery control states", () => {
       G().order = ROUTES[li].solution.order.slice();
       for (const move of ROUTES[li].solution.moves) {
         const s = G();
-        const chain = deliverChain(s.P, apply(s.P, s.v, move), s.order, s.next);
+        const chain = deliverChain(s.P, step(s.P, s.v, move, s.moves + 1), s.order, s.next);
         s.sel = s.v.findIndex((_, i) => canRotate(s.P, s.v, i));
         bp.tryMove(move);
         if (chain.length) {

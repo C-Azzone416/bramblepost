@@ -18,7 +18,7 @@ describe("routes", () => {
   });
 
   it("keeps the spring route order and pars", () => {
-    const expected = { primrose: 2, millpond: 4, footbridge: 5, hollow: 6, willow: 6, brook: 7, latch: 6, pietin: 6, sealed: 5, lastround: 6 };
+    const expected = { primrose: 2, millpond: 4, footbridge: 4, hollow: 6, willow: 6, brook: 7, latch: 6, pietin: 7, sealed: 5, lastround: 7 };
     expect(SPRING.map((r) => [r.id, r.par])).toEqual(Object.entries(expected));
   });
 

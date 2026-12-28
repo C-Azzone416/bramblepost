@@ -1,5 +1,6 @@
 /**
- * Exhaustive route par proofs, deliberately outside the fast unit suite.
+ * Exhaustive route par proofs, deliberately outside the fast unit suite. Also proves what the Spring river routes claim about
+ * their footbridge and logs (SPRING_CLAIMS in lib/log-check.ts).
  *   npm run check-pars
  *   npm run check-pars -- --reference  also compare complete SolveResults with
  *                                    the frozen pre-#123 solver
@@ -10,6 +11,7 @@ import { parse, solveOrder, validOrders } from "../src/engine";
 import { ROUTES } from "../src/levels";
 import { solveOrder as reference } from "../tests/fixtures/reference-solver";
 import { HEADROOM } from "../tests/fixtures/headroom";
+import { SPRING_CLAIMS, unproven } from "./lib/log-check";
 
 const compare = process.argv.includes("--reference");
 for (const L of ROUTES) {
@@ -29,6 +31,12 @@ for (const L of ROUTES) {
   assert.ok(!result.capped, `${L.id} known order hit the search cap`);
   if (compare) assert.deepEqual(result, reference(P, order, L.par, 6e6, true), `${L.id} winning depth`);
   console.log(`${L.id}: par ${result.par}, all orders checked${compare ? ", reference identical" : ""} (${Math.round(performance.now() - start)}ms)`);
+}
+
+for (const [id, claim] of Object.entries(SPRING_CLAIMS)) {
+  const start = performance.now();
+  assert.deepEqual(unproven(ROUTES.find((r) => r.id === id)!, claim), [], id);
+  console.log(`${id}: rules proven (${Math.round(performance.now() - start)}ms)`);
 }
 
 for (const fixture of HEADROOM) {

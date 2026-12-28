@@ -140,7 +140,7 @@ export const SPRING: Route[] = [
     name: "Latch Lane",
     blurb: "A signed letter, a latched gate and the cat, with a log drifting down the stream.",
     tag: "New: drifting log",
-    teach: "The log moves one row down after every turn or slide, and comes back at the top.",
+    teach: "The log moves one row down after every turn or slide and comes back at the top. Pip can cross when lanes meet it on both sides.",
     grid: ["A SW ~ * EW", "EW NW ~ NS B", "P * ~ T EW", "* T ~ * NW", "* * ~ C *"],
     log: { col: 2, starts: [2] },
     houses: { A: "burrow", B: "acorn", C: "mush" },

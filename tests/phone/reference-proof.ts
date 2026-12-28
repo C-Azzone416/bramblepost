@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { snapshotDiff } from "./snapshot-diff";
 
 export const REFERENCES = ["H", "BA", "WA", "D", "R"] as const;
 export type ReadProof = {
@@ -134,6 +135,7 @@ async function compareReferences(page: Page, clean: ProofCapture, other: ProofCa
   // and subsequent reads, inductively; changing an unread byte cannot influence any detector decision.
   const pixels = full.every((r) => r.sameDimensions && r.inside === 0);
   const accepted = dimensions && geometry && dom && reads && pixels;
+  if (diagnose && !dom) console.log("Help snapshot fields " + JSON.stringify(snapshotDiff(a.dom, b.dom)));
   if (diagnose && !accepted) console.log("HELP_REFERENCE_CONTRACT " + JSON.stringify({ dimensions, geometry, dom, reads, pixels }));
   return { accepted, dimensions, geometry, dom, reads, pixels, full,
     work: { metadataRejected: false, decodedModes: result.rows.map((r) => r.mode), identicalModes,

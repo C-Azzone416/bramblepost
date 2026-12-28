@@ -14,7 +14,7 @@ import type { Letter } from "../letters/types";
 import { currentLetters } from "../letters/registry";
 import { NEIGHBOURHOODS, reservedSlots, type Neighbourhood, type Season } from "../village/data";
 import { introsForPack, introsSeen, playIntro } from "../village/intro";
-import { villageProgress } from "../village/progress";
+import { campaignProgress } from "../village/campaign";
 import { loadSave } from "./save";
 import { icon, starRow } from "./svg";
 
@@ -81,7 +81,7 @@ export function mountAlbum(container: HTMLElement, routes: Route[]): Album {
   let back: () => void = () => {};
 
   function render() {
-    const progress = villageProgress(loadSave().best);
+    const progress = campaignProgress(loadSave().best);
     const read = new Set(loadLetters().read);
     const seenIntros = introsSeen();
     const bySeason = letterSlotsBySeason(currentLetters(), NEIGHBOURHOODS);

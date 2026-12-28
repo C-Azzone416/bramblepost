@@ -2,7 +2,9 @@
 /** Leaving, restarting or reopening a route mid-walk cancels the walk: stale timers must not throw or render (#70). */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROUTES } from "../src/levels";
+import { ROUND_KEY } from "../src/save/keys";
 import { mountApp } from "../src/ui/mount";
+import { loadSave } from "../src/ui/save";
 import type { GameApi } from "../src/ui/game";
 
 let bp: GameApi;
@@ -18,6 +20,7 @@ beforeEach(() => {
   // the ambient loop (#52) would re-queue itself forever under runAllTimers; these tests are about walk timers
   vi.stubGlobal("requestAnimationFrame", () => 0);
   localStorage.clear();
+  bp.reloadProgress();
   window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 });
 afterEach(() => {
@@ -62,9 +65,10 @@ describe("walk cancelled with its game", () => {
     expect(g.busy).toBe(false);
   });
 
-  it("opening a route mid-walk (what restart does) drops the old walk: no stale delivery lands on the new game", () => {
+  it("starting a route afresh mid-walk (what restart does) drops the old walk: no stale delivery lands on the new game", () => {
     startWalk();
     const old = bp.G!;
+    localStorage.removeItem(ROUND_KEY); // no half-played save to carry on from (#207)
     bp.openLevel(0);
     const fresh = bp.G!;
     expect(fresh).not.toBe(old);
@@ -72,6 +76,23 @@ describe("walk cancelled with its game", () => {
     expect(fresh.busy).toBe(false);
     expect(fresh.next).toBe(0);
     expect(fresh.moves).toBe(0);
+  });
+
+  it("reopening mid-walk carries on from the saved round, and the old walk adds nothing to it (#207)", () => {
+    startWalk();
+    const old = bp.G!;
+    const { moves } = old;
+    const before = old.next;
+    bp.openLevel(0);
+    const now = bp.G!;
+    expect(now).not.toBe(old);
+    expect(now.moves).toBe(moves);
+    const { next, got } = structuredClone({ next: now.next, got: now.got });
+    expect(() => vi.runAllTimers()).not.toThrow();
+    expect({ next: now.next, got: now.got, moves: now.moves }).toEqual({ next, got, moves });
+    expect(next).toBe(ROUTES[0].parcels.length);
+    expect(old.next).toBe(before); // the cancelled walk never delivered
+    expect(loadSave().best[ROUTES[0].id]).toEqual({ stars: 3, moves });
   });
 
   it("leaving in the 230ms gap before the first walk starts does nothing either", () => {

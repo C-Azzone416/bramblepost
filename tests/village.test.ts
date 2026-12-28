@@ -196,10 +196,10 @@ describe("unlocking", () => {
     expect(states(best(["primrose", 0]))).toEqual(["open", ...Array(ids.length - 1).fill("locked")]);
   });
 
-  it("a gap in an older save keeps its stamps and opens the lane after each one", () => {
+  it("a gap in an older save keeps its stamps, but only the first unfinished lane opens", () => {
     // finished Footbridge Row without doing Mill Pond
     const b = best(["primrose", 3], ["footbridge", 2]);
-    expect(states(b)).toEqual(["done", "open", "done", "open", ...Array(ids.length - 4).fill("locked")]);
+    expect(states(b)).toEqual(["done", "open", "done", ...Array(ids.length - 3).fill("locked")]);
     expect(villageProgress(b).today).toBe("millpond");
   });
 

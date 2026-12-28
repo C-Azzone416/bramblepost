@@ -21,8 +21,12 @@ export interface KeySet {
   ENDING_KEY: string;
   /** Which villages' welcome intro has been seen. */
   INTRO_KEY: string;
+  /** The one half-played route (src/ui/round.ts). */
+  ROUND_KEY: string;
   /** Which save layout the keys are in (CURRENT_VERSION in core.ts). Key names survive migrations. */
   VERSION_KEY: string;
+  /** A reset fence, never game data. Survives clearing the progress keys. */
+  RESET_KEY: string;
   /** Every data key, shared ones included (not the version key). */
   DATA_KEYS: readonly string[];
   /** DATA_KEYS plus the version key. */
@@ -39,15 +43,17 @@ export function keysFor(mode: PackMode): KeySet {
   const CURRENT_VILLAGE_KEY = `${p}-current-village-v1`;
   const ENDING_KEY = `${p}-ending-v1`;
   const INTRO_KEY = `${p}-intro-v1`;
+  const ROUND_KEY = `${p}-round-v1`;
   const VERSION_KEY = `${p}-save-version`;
-  const DATA_KEYS = [STARS_KEY, VILLAGE_KEY, DOOR_KEY, SOUND_KEY, LETTERS_KEY, PREFS_KEY, ENDING_KEY, INTRO_KEY, CURRENT_VILLAGE_KEY];
+  const DATA_KEYS = [STARS_KEY, VILLAGE_KEY, DOOR_KEY, SOUND_KEY, LETTERS_KEY, PREFS_KEY, ENDING_KEY, INTRO_KEY, ROUND_KEY, CURRENT_VILLAGE_KEY];
   return {
-    STARS_KEY, VILLAGE_KEY, DOOR_KEY, SOUND_KEY, PREFS_KEY, LETTERS_KEY, CURRENT_VILLAGE_KEY, ENDING_KEY, INTRO_KEY, VERSION_KEY,
+    STARS_KEY, VILLAGE_KEY, DOOR_KEY, SOUND_KEY, PREFS_KEY, LETTERS_KEY, CURRENT_VILLAGE_KEY, ENDING_KEY, INTRO_KEY, ROUND_KEY, VERSION_KEY,
     DATA_KEYS,
     ALL_KEYS: [...DATA_KEYS, VERSION_KEY],
+    RESET_KEY: `${p}-reset-generation`,
   };
 }
 
 export const ACTIVE_KEYS: KeySet = keysFor(pack.mode);
 
-export const { STARS_KEY, VILLAGE_KEY, DOOR_KEY, LETTERS_KEY, CURRENT_VILLAGE_KEY, ENDING_KEY, INTRO_KEY, VERSION_KEY, DATA_KEYS, ALL_KEYS } = ACTIVE_KEYS;
+export const { STARS_KEY, VILLAGE_KEY, DOOR_KEY, LETTERS_KEY, CURRENT_VILLAGE_KEY, ENDING_KEY, INTRO_KEY, ROUND_KEY, VERSION_KEY, DATA_KEYS, ALL_KEYS } = ACTIVE_KEYS;

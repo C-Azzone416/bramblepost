@@ -3,9 +3,9 @@
  *
  * Rules:
  * - A lane is stamped (done) once its route has a saved finish (any stars).
- * - The first lane of an open season is open; each later lane opens when the one before is stamped.
+ * - The first lane of an open season is open; each later lane opens after every preceding lane is stamped.
  * - Spring is always open. A later season opens when every lane of the season before is stamped,
- *   and shows as "soon" if it has no routes yet.
+ *   plus any optional completion requirement, and shows as "soon" if it has no routes yet.
  */
 import { NEIGHBOURHOODS, type Neighbourhood, type Season } from "./data";
 
@@ -41,14 +41,21 @@ export interface VillageProgress {
   hoods: NeighbourhoodProgress[];
   /** The lane Pip should head for next: the first open lane, or null when everything is stamped. */
   today: string | null;
+  /** Fully stamped but still waiting for its completion flow. */
+  pending?: string;
   stamps: number;
   lanes: number;
   stars: number;
   maxStars: number;
 }
 
-export function villageProgress(best: Record<string, Best | undefined>, hoods: Omit<Neighbourhood, "slots">[] = NEIGHBOURHOODS): VillageProgress {
+export function villageProgress(
+  best: Record<string, Best | undefined>,
+  hoods: Omit<Neighbourhood, "slots">[] = NEIGHBOURHOODS,
+  completionMet: (lastRoute: string) => boolean = () => true,
+): VillageProgress {
   let prevComplete = true;
+  let pending: string | undefined;
   let today: string | null = null;
   let stamps = 0;
   let stars = 0;
@@ -56,14 +63,14 @@ export function villageProgress(best: Record<string, Best | undefined>, hoods: O
   const out: NeighbourhoodProgress[] = hoods.map((h) => {
     const unlocked = prevComplete;
     const state: SeasonState = !unlocked ? "locked" : h.routes.length ? "open" : "soon";
-    let prevDone = true;
+    let allPreviousDone = true;
     let hStamps = 0;
     let hStars = 0;
     const ls: LaneProgress[] = h.routes.map((id, k) => {
       const b = best[id];
       const done = !!b && b.stars > 0;
-      const laneState: LaneState = done ? "done" : state === "open" && prevDone ? "open" : "locked";
-      prevDone = done;
+      const laneState: LaneState = done ? "done" : state === "open" && allPreviousDone ? "open" : "locked";
+      allPreviousDone = allPreviousDone && done;
       if (done) {
         hStamps++;
         hStars += b!.stars;
@@ -71,13 +78,15 @@ export function villageProgress(best: Record<string, Best | undefined>, hoods: O
       if (laneState === "open" && today == null) today = id;
       return { id, n: k + 1, state: laneState, stars: done ? b!.stars : 0, moves: done ? b!.moves : undefined };
     });
-    prevComplete = unlocked && h.routes.length > 0 && hStamps === h.routes.length;
+    const lastRoute = h.routes.at(-1);
+    prevComplete = unlocked && lastRoute !== undefined && allPreviousDone && completionMet(lastRoute);
+    if (unlocked && lastRoute && allPreviousDone && !prevComplete) pending = lastRoute;
     stamps += hStamps;
     stars += hStars;
     lanes += h.routes.length;
     return { id: h.id, name: h.name, season: h.season, state, lanes: ls, stamps: hStamps, stars: hStars };
   });
-  return { hoods: out, today, stamps, lanes, stars, maxStars: lanes * 3 };
+  return { hoods: out, today, pending, stamps, lanes, stars, maxStars: lanes * 3 };
 }
 
 /** Every lane in map order, with its neighbourhood. */

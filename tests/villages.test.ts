@@ -444,7 +444,7 @@ describe("season completion copy and gates", () => {
       expect($("mapNews").textContent).toBe("Spring is done. Hollowmere next.");
       show("hollowmere");
       expect($("mapEnter").hidden).toBe(true);
-      expect($("mapNews").textContent).toBe("Summer routes coming.");
+      expect($("mapNews").textContent).toBe("All stamps saved. Replay the last route to finish this season.");
       localStorage.setItem(ENDING_KEY, JSON.stringify({ seen: true, routes: ["summer-final"] }));
       show("hollowmere");
       expect($("mapEnter").hidden).toBe(false);

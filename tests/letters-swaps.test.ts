@@ -112,7 +112,10 @@ describe("in the game", () => {
     bp = mountApp(root, ROUTES, { afterRoute: withLetters(doorAfterRoute(SPRING_SCENES, { typeMs: 0 }), { typeMs: 0 }) });
     await sleep(50);
   });
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    localStorage.clear();
+    bp.reloadProgress(); // each case starts with a fresh store and matching app snapshot
+  });
 
   const waitIdle = async () => {
     for (let i = 0; i < 200 && bp.G && bp.G.busy; i++) await sleep(50);

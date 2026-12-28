@@ -2,6 +2,7 @@
 /** Settings: switches, reduced motion, reset with confirm, keyboard focus. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ACTIVE_KEYS,
   DOOR_KEY,
   PREFS_KEY,
   SOUND_KEY,
@@ -187,7 +188,7 @@ describe("reset progress", () => {
     $("resetAsk").click();
     $("resetYes").click();
     // Only the version stamp may come back, written when the map reads the (empty) save.
-    expect([...mem.data.keys()].filter((k) => k !== VERSION_KEY)).toEqual([]);
+    expect([...mem.data.keys()].filter((k) => k !== VERSION_KEY)).toEqual([ACTIVE_KEYS.RESET_KEY]);
     expect($("settingsView").hidden).toBe(true);
     expect($("titleView").hidden).toBe(true);
     expect($("mapView").hidden).toBe(false);

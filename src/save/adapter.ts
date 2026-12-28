@@ -4,6 +4,10 @@
  */
 
 export interface StorageAdapter {
+  /** A browser storage area shared by multiple browsing contexts. */
+  readonly shared?: boolean;
+  /** For writes, fail if access is denied instead of treating a blocked getter as empty. */
+  openStore?(): StorageAdapter;
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
@@ -23,6 +27,8 @@ export function localStorageAdapter(): StorageAdapter {
     }
   };
   return {
+    shared: typeof window !== "undefined" && ("locks" in window.navigator || "indexedDB" in window || "isSecureContext" in window),
+    openStore: () => localStorage,
     getItem: (key) => ls()?.getItem(key) ?? null,
     setItem(key, value) {
       ls()?.setItem(key, value);

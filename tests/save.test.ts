@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ACTIVE_KEYS,
   ALL_KEYS,
   CURRENT_VERSION,
   PREFS_KEY,
@@ -313,7 +314,7 @@ describe("resetProgress", () => {
     loadSave(); // stamps the version
     expect(resetProgress()).toBe(true);
     for (const k of ALL_KEYS) expect(a.getItem(k)).toBeNull();
-    expect(a.data.size).toBe(0);
+    expect([...a.data.keys()]).toEqual([ACTIVE_KEYS.RESET_KEY]);
     expect(loadAll().stars).toEqual({ best: {} });
   });
 
@@ -359,15 +360,15 @@ describe("per-pack save keys", () => {
   const progress = (k: KeySet) => k.ALL_KEYS.filter((x) => x !== SOUND_KEY && x !== PREFS_KEY);
 
   it("standard keys are the original strings", () => {
-    expect([std.STARS_KEY, std.VILLAGE_KEY, std.DOOR_KEY, std.SOUND_KEY, std.PREFS_KEY, std.LETTERS_KEY, std.CURRENT_VILLAGE_KEY, std.ENDING_KEY, std.VERSION_KEY]).toEqual([
+    expect([std.STARS_KEY, std.VILLAGE_KEY, std.DOOR_KEY, std.SOUND_KEY, std.PREFS_KEY, std.LETTERS_KEY, std.CURRENT_VILLAGE_KEY, std.ENDING_KEY, std.ROUND_KEY, std.VERSION_KEY]).toEqual([
       "bramblepost-playtest-v1", "bramblepost-village-v1", "bramblepost-door-v1", "bramblepost-sound-v1", "bramblepost-prefs-v1",
-      "bramblepost-letters-v1", "bramblepost-current-village-v1", "bramblepost-ending-v1", "bramblepost-save-version",
+      "bramblepost-letters-v1", "bramblepost-current-village-v1", "bramblepost-ending-v1", "bramblepost-round-v1", "bramblepost-save-version",
     ]);
   });
 
   it("progress keys are disjoint across packs", () => {
     const sets = [std, keysFor("stand-in"), keysFor("story")].map((k) => new Set(progress(k)));
-    expect(sets.map((s) => s.size)).toEqual([8, 8, 8]);
+    expect(sets.map((s) => s.size)).toEqual([9, 9, 9]);
     const all = sets.flatMap((s) => [...s]);
     expect(new Set(all).size).toBe(all.length);
   });

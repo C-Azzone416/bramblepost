@@ -130,7 +130,7 @@ export function edgesAt(P: Board, v: readonly number[], i: number): Edges {
 }
 
 /** Valid straight transitions, including all cells in a completed ice crossing. */
-function transitions(P: Board, v: readonly number[], c: number): number[][] {
+export function transitions(P: Board, v: readonly number[], c: number): number[][] {
   const result: number[][] = [];
   for (const D of DIRS) {
     if (!(edgesAt(P, v, c) & D[0])) continue;
@@ -220,18 +220,28 @@ function routeWithIce(P: Board, v: readonly number[], from: string, to: string):
 
 /** Every cell on a completed walk from building `from`. */
 export function reachable(P: Board, v: readonly number[], from: string): Set<number> {
-  const start = P.bld[from], seen = new Set<number>([start]), visited = new Set<number>([start]);
+  const start = P.bld[from], seen = new Set<number>([start]);
+  walkReachable(P, v, start, (_c, path) => {
+    for (const n of path) seen.add(n);
+  });
+  return seen;
+}
+
+function walkReachable(
+  P: Board, v: readonly number[], start: number,
+  visit: (c: number, path: number[]) => void,
+): void {
+  const visited = new Set<number>([start]);
   const q = [start];
   for (let qi = 0; qi < q.length; qi++) {
     const c = q[qi];
     if (P.kind[c] === "b" && c !== start) continue;
     for (const path of transitions(P, v, c)) {
-      for (const n of path) seen.add(n);
+      visit(c, path);
       const n = path[path.length - 1];
       if (!visited.has(n)) { visited.add(n); q.push(n); }
     }
   }
-  return seen;
 }
 
 /** One completed walk over ice: the ice cells Pip slides across, and whether he goes left-right ("h") or up-down ("v"). */
@@ -248,23 +258,15 @@ export function reachableCrossings(P: Board, v: readonly number[], from: string)
   const out: IceCrossing[] = [];
   if (!P.hasIce) return out;
   const seen = new Set<string>(); // a crossing is found from both banks: list it once
-  const start = P.bld[from], visited = new Set<number>([start]);
-  const q = [start];
-  for (let qi = 0; qi < q.length; qi++) {
-    const c = q[qi];
-    if (P.kind[c] === "b" && c !== start) continue;
-    for (const path of transitions(P, v, c)) {
-      const cells = path.slice(0, -1); // the last cell is the tile (or building) Pip lands on
-      const axis = Math.floor(path[0] / P.w) === Math.floor(c / P.w) ? "h" : "v";
-      const key = axis + cells.slice().sort((a, b) => a - b).join(",");
-      if (cells.length && !seen.has(key)) {
-        seen.add(key);
-        out.push({ cells, axis });
-      }
-      const n = path[path.length - 1];
-      if (!visited.has(n)) { visited.add(n); q.push(n); }
-    }
+  walkReachable(P, v, P.bld[from], (c, path) => {
+  const cells = path.slice(0, -1); // the last cell is the tile (or building) Pip lands on
+  const axis = Math.floor(path[0] / P.w) === Math.floor(c / P.w) ? "h" : "v";
+  const key = axis + cells.slice().sort((a, b) => a - b).join(",");
+  if (cells.length && !seen.has(key)) {
+    seen.add(key);
+    out.push({ cells, axis });
   }
+  });
   return out;
 }
 

@@ -1,3 +1,23 @@
+# 0.5.0
+
+## Saving and resuming
+- Continue a half-played route after reloading or closing the page. (#208)
+- Keep campaign saves consistent across browser tabs. (#202)
+- If the browser can't save, finished routes still count until you close or reload the page, and the game says they aren't saved.
+
+## Controls
+- Improved navigation and board controls. (#202)
+- On a touch screen, a tap now selects a tile; use Turn left or Turn right to turn it.
+
+## Fixes
+- Fixed gaps and clipped paws across the cast and set the cups on the counter.
+
+## Under the hood
+- Aligned the documented Node.js minimum with the package requirement. (#203)
+- Shared the reachability traversal and added synthetic regression tests. (#204)
+- Added scoring tests for independent move limits and completion. (#205)
+- Added Help snapshot diagnostics that identify mismatched fields without logging browser data. (#206)
+
 # 0.4.0
 
 ## Look

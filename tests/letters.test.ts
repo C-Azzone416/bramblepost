@@ -10,7 +10,7 @@ import {
   type LetterSlot,
   type LetterState,
 } from "../src/letters";
-import { ALL_KEYS, LETTERS_KEY, memoryAdapter, resetProgress, setAdapter, type StorageAdapter } from "../src/save";
+import { ACTIVE_KEYS, ALL_KEYS, LETTERS_KEY, memoryAdapter, resetProgress, setAdapter, type StorageAdapter } from "../src/save";
 import { loadDoorSave, setFlag } from "../src/door/save";
 
 // Dummy fixtures, not real content.
@@ -129,7 +129,7 @@ describe("letters save", () => {
     expect(a.getItem(LETTERS_KEY)).not.toBeNull();
     expect(resetProgress()).toBe(true);
     expect(a.getItem(LETTERS_KEY)).toBeNull();
-    expect(a.data.size).toBe(0);
+    expect([...a.data.keys()]).toEqual([ACTIVE_KEYS.RESET_KEY]);
     expect(loadLetters().read).toEqual([]);
   });
 });

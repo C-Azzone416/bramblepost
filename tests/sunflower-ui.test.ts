@@ -5,8 +5,8 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { PREFS_KEY } from "../src/save/keys";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { PREFS_KEY, ROUND_KEY } from "../src/save/keys";
 import { SUN, E, S, W, N, apply, deliverChain, solveOrder, parse } from "../src/engine";
 import { SUNFLOWER_PREVIEW, TWIST_PREVIEW } from "../src/preview/twists";
 import { mountApp } from "../src/ui/mount";
@@ -19,6 +19,9 @@ const G = () => bp.G!;
 const SUNNY = 1; // the sunflower's cell in the preview route's first row
 const cell = (i: number) => document.querySelector(`#board [data-cell="${i}"]`)!;
 const tile = (i: number) => cell(i).querySelector<SVGGElement>(".tl")!;
+
+// Each test opens its route from the start, not from the round the last test left half-played (#207).
+beforeEach(() => localStorage.removeItem(ROUND_KEY));
 
 beforeAll(async () => {
   localStorage.clear();

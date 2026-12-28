@@ -3,9 +3,11 @@
 ## Saving and resuming
 - Continue a half-played route after reloading or closing the page. (#208)
 - Keep campaign saves consistent across browser tabs. (#202)
+- If the browser can't save, finished routes still count until you close or reload the page, and the game says they aren't saved.
 
 ## Controls
 - Improved navigation and board controls. (#202)
+- On a touch screen, a tap now selects a tile; use Turn left or Turn right to turn it.
 
 ## Fixes
 - Fixed gaps and clipped paws across the cast and set the cups on the counter.

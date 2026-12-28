@@ -8,6 +8,7 @@
  */
 import { getAdapter, type StorageAdapter } from "./adapter";
 import { progressTransaction } from "./lock";
+import { dropUnsaved } from "./session";
 import { ACTIVE_KEYS, type KeySet } from "./keys";
 import { RETIRED_SPRING_ROUTES, trimSpringBests } from "../village/progress";
 import { NEIGHBOURHOODS } from "../village/data";
@@ -196,6 +197,7 @@ export function removeRaw(key: string): void {
  * is separate from the cleared player data and invalidates rounds in older tabs.
  */
 export function resetProgress(a: StorageAdapter = getAdapter(), keys: KeySet = ACTIVE_KEYS): boolean {
+  dropUnsaved(); // the player asked: unsaved finishes go even if storage then refuses
   let ok = true;
   for (const k of keys.DATA_KEYS) {
     try {

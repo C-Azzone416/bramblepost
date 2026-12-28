@@ -27,7 +27,7 @@ import { PARCELS } from "./cast";
 import { createBoard, type Anim } from "./board";
 import { T } from "./draw";
 import { createFinish } from "./finish";
-import { loadSave, refreshSave, type SaveData } from "./save";
+import { loadSave, refreshSave, withUnsaved, type SaveData } from "./save";
 import { claimRound, clearFinished, clearRound, loadRound, newRound, saveRound, snapshot, type RoundOwner, type RoundState, type Snapshot } from "./round";
 import { createSatchel, houseOf } from "./satchel";
 import { reducedMotion } from "./motion";
@@ -130,7 +130,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
   /* ---------- route select ---------- */
   function canPlay(i: number): boolean {
     const route = routes[i];
-    return !!route && (opts.canPlay?.(route.id, save.best) ?? true);
+    return !!route && (opts.canPlay?.(route.id, withUnsaved(save.best)) ?? true);
   }
 
   function renderRoutes() {
@@ -141,7 +141,7 @@ export function startGame(routes: Route[], opts: GameOptions = {}): GameApi {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "rcard" + (L.sunday ? " sunday" : "");
-      const best = save.best[L.id];
+      const best = withUnsaved(save.best)[L.id];
       const P = parse(L);
       const icons = L.parcels
         .map((p) => {

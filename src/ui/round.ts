@@ -10,6 +10,7 @@ import type { Route } from "../levels";
 import { getAdapter, type StorageAdapter } from "../save/adapter";
 import { readRaw, removeRaw, writeRaw } from "../save/core";
 import { ACTIVE_KEYS, ROUND_KEY } from "../save/keys";
+import { isUnsaved } from "./save";
 
 /** The state before a move, and the move that was then made. */
 export interface Snapshot {
@@ -127,7 +128,10 @@ const encode = (mine: RoundOwner, L: Route, s: RoundState) =>
 export function saveRound(mine: RoundOwner | null, L: Route, s: RoundState): void {
   if (!s.hist.length) return clearRound(mine, L.id);
   if (!owns(mine)) return;
-  writeRaw(ROUND_KEY, encode(mine, L, s));
+  const raw = encode(mine, L, s);
+  writeRaw(ROUND_KEY, raw);
+  // Storage full or failing: an older position must not come back after a reload.
+  if (readRaw(ROUND_KEY) !== raw) clearRound(mine, L.id);
 }
 
 /** Drop the saved round if it is for this route. Another route's round stays. */
@@ -150,7 +154,9 @@ export function loadRound(L: Route): RoundState | null {
   const now = owner();
   if (!now || p.reset !== now.reset) return null;
   try {
-    return replay(L, p.order, p.moves);
+    const s = replay(L, p.order, p.moves);
+    // Its finish is already counted for this session, so there is nothing to continue.
+    return s && s.next >= s.order.length && isUnsaved(L.id) ? null : s;
   } catch {
     return null;
   }

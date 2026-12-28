@@ -5,6 +5,7 @@ import { allMoves, apply, deliverChain, parse, teapot, type Move } from "../src/
 import { ROUTES } from "../src/levels";
 import { readSnapshot, scratchAdapter, snapshot as copySave, writeSnapshot } from "../src/preview/sandbox";
 import { ACTIVE_KEYS, CURRENT_VERSION, ROUND_KEY, STARS_KEY, VERSION_KEY, getAdapter, memoryAdapter, resetProgress, setAdapter, type StorageAdapter } from "../src/save";
+import { dropUnsaved } from "../src/save/session";
 import { mountApp, type App } from "../src/ui/mount";
 import { claimRound, halfPlayed, loadRound, newRound, replay, saveRound } from "../src/ui/round";
 import { loadSave, recordBest } from "../src/ui/save";
@@ -208,6 +209,7 @@ describe("clearing", () => {
     for (const m of R.solution.moves) await play(m);
     expect($("done").textContent).toContain("wasn’t saved");
     store.setItem = write;
+    dropUnsaved(); // a real reload loses what was only in memory
     reload();
     app.openLevel(0);
     await idle();

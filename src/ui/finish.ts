@@ -3,8 +3,10 @@ import { starsFor } from "../engine";
 import type { Route } from "../levels";
 import type { GameOptions, GameState } from "./game";
 import { ding } from "./sound";
-import { recordBest, refreshSave, type SaveData, type SaveResult } from "./save";
+import { recordBest, refreshSave, withUnsaved, type SaveData, type SaveResult } from "./save";
 import { $, icon, starRow } from "./svg";
+
+const LOST = "It will be lost if you close or reload this page.";
 
 export interface FinishHost {
   /** The current game. Only called where a route is open. */
@@ -50,6 +52,13 @@ export function createFinish(host: FinishHost) {
     s.phase = "done";
     ding();
     const run = ++afterRun;
+    // Its stamp may already be on the map from a finish this session couldn't save.
+    const done = !!withUnsaved(host.save.best)[L.id];
+    record(s, n, run, (result) => present(s, n, cold.length > 0, !done && result !== "replay", result === "failed"));
+  }
+
+  /** Store the finish, then hand the result to `show` if the player is still on this round. */
+  function record(s: GameState, n: number, run: number, show: (result: SaveResult) => void) {
     const complete = (result: SaveResult) => {
       // Even if the player has left meanwhile.
       if ((result === "first" || result === "replay") && s.phase === "done") host.stored(s);
@@ -66,26 +75,33 @@ export function createFinish(host: FinishHost) {
         }
         return;
       }
-      if (result === "failed") {
-        const d = $("done");
-        d.innerHTML =
-          '<div class="dcard" role="dialog" aria-labelledby="doneTitle" aria-describedby="saveStatus">' +
-          '<h3 id="doneTitle">Route complete</h3><p id="saveStatus" role="alert">' +
-          "This result wasn’t saved. Try again before leaving this route." +
-          '</p><div class="acts">' +
-          '<button class="btn red" type="button" data-act="retry">Try saving again</button>' +
-          '<button class="btn ghost" type="button" data-act="routes">All routes</button></div></div>';
-        showCard(d);
-        return;
-      }
-      present(s, n, cold.length > 0, result === "first");
+      show(result);
     };
-    const result = recordBest(host.save, L.id, n, s.moves);
+    const result = recordBest(host.save, s.L.id, n, s.moves);
     if (result instanceof Promise) void result.then(complete);
     else complete(result);
   }
 
-  function present(s: GameState, n: number, coldPie: boolean, firstFinish: boolean) {
+  /** Try again from the card, without replaying the after-route step. */
+  function retry(s: GameState, n: number, button: HTMLButtonElement) {
+    const status = $("saveStatus");
+    button.disabled = true;
+    status.textContent = "Saving…";
+    record(s, n, afterRun, (result) => {
+      button.disabled = false;
+      if (result === "failed") {
+        status.textContent = `Still not saved. ${LOST}`;
+        button.focus();
+        return;
+      }
+      status.textContent = "Saved.";
+      const next = button.parentElement!.querySelector<HTMLButtonElement>("button")!;
+      button.hidden = true;
+      next.focus();
+    });
+  }
+
+  function present(s: GameState, n: number, coldPie: boolean, firstFinish: boolean, unsaved: boolean) {
     const L = s.L;
     let line = s.moves + (s.moves === 1 ? " move" : " moves") + " · par " + L.par;
     if (L.parcels.some((p) => p.limit)) line += coldPie ? " · pie arrived cold" : " · pie arrived warm";
@@ -101,14 +117,16 @@ export function createFinish(host: FinishHost) {
     const back = host.opts.onLeave ? "Village map" : "All routes";
     const d = $("done");
     d.innerHTML =
-      `<div class="dcard" role="dialog" aria-labelledby="doneTitle"><small>Route complete</small><h3 id="doneTitle">${L.name}</h3>` +
+      `<div class="dcard" role="dialog" aria-labelledby="doneTitle"${unsaved ? ' aria-describedby="saveStatus"' : ""}><small>Route complete</small><h3 id="doneTitle">${L.name}</h3>` +
       `<div class="big" aria-label="${n} of 3 stars">${starRow(n)}</div><p><b style="color:#fffaf0">${line}</b></p><p style="margin-top:6px">${why}</p>` +
+      (unsaved ? `<p id="saveStatus" role="alert" style="margin-top:6px">This result wasn’t saved. ${LOST}</p>` : "") +
       '<div class="acts">' +
       (canGoNext
         ? '<button class="btn red" type="button" data-act="next">Next route</button>'
         : `<button class="btn red" type="button" data-act="routes">${back}</button>`) +
       `<button class="btn ghost" type="button" data-act="replay">${n < 3 ? "Try for three stars" : "Play again"}</button>` +
       (canGoNext ? `<button class="btn ghost" type="button" data-act="routes">${back}</button>` : "") +
+      (unsaved ? '<button class="btn ghost" type="button" data-act="retry">Try saving again</button>' : "") +
       "</div></div>";
     host.clearToast();
     // The card stays hidden while an after-route scene plays, then shows on Continue.
@@ -120,24 +138,18 @@ export function createFinish(host: FinishHost) {
       const cancel = host.opts.afterRoute(result, () => {
         if (run !== afterRun) return; // stale: the player already left or replayed
         cancelAfter = null;
-        if (host.G === s && s.phase === "done") showCard(d);
+        if (host.G === s && s.phase === "done") showCard(d, s, n);
       });
       if (run === afterRun && typeof cancel === "function") cancelAfter = cancel;
-    } else showCard(d);
+    } else showCard(d, s, n);
   }
 
-  function showCard(d: HTMLElement) {
+  function showCard(d: HTMLElement, s: GameState, n = 0) {
     d.hidden = false;
     d.querySelectorAll("button").forEach((b) =>
       b.addEventListener("click", () => {
         const a = b.getAttribute("data-act");
-        if (a === "retry") {
-          b.disabled = true;
-          closeCard?.();
-          closeCard = null;
-          finish();
-          return;
-        }
+        if (a === "retry") return retry(s, n, b);
         if (a === "next") {
           const next = g().li + 1;
           if (host.canPlay(next)) host.openLevel(next);
@@ -157,7 +169,9 @@ export function createFinish(host: FinishHost) {
       e.preventDefault();
       const current = actions.indexOf(d.ownerDocument.activeElement as HTMLButtonElement);
       const step = e.shiftKey ? -1 : 1;
-      actions[(current + step + actions.length) % actions.length].focus();
+      const shown = actions.filter((b) => !b.hidden);
+      const at = shown.indexOf(actions[current]);
+      shown[(at + step + shown.length) % shown.length].focus();
     };
     actions[0].focus();
     board.setAttribute("tabindex", "-1");
@@ -188,7 +202,7 @@ export function createFinish(host: FinishHost) {
       '<div class="acts"><button class="btn red" type="button" data-act="replay">Restart route</button>' +
       '<button class="btn ghost" type="button" data-act="undo">Undo last move</button>' +
       `<button class="btn ghost" type="button" data-act="routes">${host.opts.onLeave ? "Village map" : "All routes"}</button></div></div>`;
-    showCard(d);
+    showCard(d, s);
   }
 
   return { finish, showOutOfTea, cancelAfterRoute };

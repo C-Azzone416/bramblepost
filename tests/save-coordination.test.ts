@@ -185,7 +185,7 @@ describe("regular save coordination", () => {
     document.body.innerHTML = '<div id="board" tabindex="0"></div><div id="done" hidden></div>';
     const L = { id: "a", name: "Test", par: 4, parcels: [] };
     const s = { L, li: 0, moves: 4, phase: "play", got: [] } as unknown as GameState;
-    const afterRoute = vi.fn();
+    const afterRoute = vi.fn((_: unknown, go: () => void) => go());
     const host = { G: s, g: () => s, routes: [s.L], opts: { afterRoute }, save: loadSave(),
       clearToast: vi.fn(), renderSide: vi.fn(), openLevel: vi.fn(), restart: vi.fn(), undo: vi.fn(),
       backToRoutes: vi.fn(), stored: vi.fn(), canPlay: () => false };
@@ -193,8 +193,8 @@ describe("regular save coordination", () => {
     store.setItem = () => {};
     createFinish(host).finish();
     expect(document.querySelector("#saveStatus")?.textContent).toContain("wasn’t saved");
-    expect(document.activeElement?.getAttribute("data-act")).toBe("retry");
-    expect(afterRoute).not.toHaveBeenCalled();
+    expect(document.querySelector(".big")?.getAttribute("aria-label")).toBe("3 of 3 stars");
+    expect(afterRoute).toHaveBeenCalledOnce();
     expect(host.save.best).toEqual({});
     store.setItem = write;
     document.querySelector<HTMLButtonElement>('[data-act="retry"]')!.click();

@@ -4,7 +4,7 @@ import { ACTIVE_KEYS, STARS_KEY } from "../save/keys";
 import { migrate, migratedReader, writeRaw } from "../save/core";
 import { getAdapter, type StorageAdapter } from "../save/adapter";
 import { progressTransaction } from "../save/transaction";
-import { dropUnsaved, holdUnsaved, unsavedFor, unsavedGeneration } from "../save/session";
+import { dropUnsaved, forgetSession, holdUnsaved, holdUnsavedEndings, unsavedFor, unsavedGeneration } from "../save/session";
 
 export const SAVE_KEY = STARS_KEY;
 
@@ -55,7 +55,7 @@ function merge(best: Record<string, Best>, more: Record<string, Best> = {}): Rec
 function unsavedBest(adapter: StorageAdapter, reset: string | null, stored: boolean): Record<string, Best> | undefined {
   const held = unsavedFor(adapter);
   if (!held) return;
-  if ((held.reset !== undefined && held.reset !== reset) || (held.stored && !stored)) return void holdUnsaved(null);
+  if ((held.reset !== undefined && held.reset !== reset) || (held.stored && !stored)) return void forgetSession();
   held.reset = reset;
   held.stored = stored;
   return held.best;
@@ -113,6 +113,7 @@ export function refreshSave(save: SaveData, cleared = false): "changed" | "reset
   const reset = cleared || previous && ((previous.reset !== undefined && previous.reset !== current.reset) ||
     previous.adapter !== current.adapter || (previous.stored && !current.stored));
   if (reset && previous) previous.revoked = true;
+  if (reset) holdUnsavedEndings(null);
   const changed = JSON.stringify(save.best) !== JSON.stringify(fresh.best);
   snapshots.set(save, current);
   save.best = fresh.best;

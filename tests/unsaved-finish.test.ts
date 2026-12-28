@@ -3,11 +3,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { allMoves, apply, deliverChain, type Move } from "../src/engine";
 import { ROUTES } from "../src/levels";
-import { ROUND_KEY, STARS_KEY, getAdapter, memoryAdapter, resetProgress, setAdapter } from "../src/save";
+import { ENDING_KEY, ROUND_KEY, STARS_KEY, getAdapter, memoryAdapter, resetProgress, setAdapter } from "../src/save";
 import { dropUnsaved } from "../src/save/session";
 import { localStorageAdapter } from "../src/save/adapter";
 import { mountApp, type App } from "../src/ui/mount";
-import { loadSave } from "../src/ui/save";
+import { loadSave, recordBest, refreshSave } from "../src/ui/save";
+import { springEndingRoute } from "../src/content/active";
+import { endingSeen, markEndingSeen } from "../src/door/endingSave";
+import { withEnding } from "../src/door/endingView";
+import { doorAfterRoute } from "../src/door/view";
+import * as letters from "../src/letters/view";
+import { NEIGHBOURHOODS } from "../src/village/data";
 
 const $ = (id: string) => document.getElementById(id)!;
 const [A, B] = ROUTES;
@@ -15,7 +21,7 @@ const real = getAdapter();
 let app: App;
 let root: HTMLElement;
 let store: ReturnType<typeof memoryAdapter>;
-let broken: "" | "write" | "read";
+let broken: "" | "write" | "read" | "ending";
 
 const boom = () => {
   throw new DOMException("no", "QuotaExceededError");
@@ -24,18 +30,18 @@ const boom = () => {
 function install() {
   const ls = {
     getItem: (k: string) => store.getItem(k),
-    setItem: (k: string, v: string) => (broken === "write" ? boom() : store.setItem(k, v)),
+    setItem: (k: string, v: string) => (broken === "write" || (broken === "ending" && k === ENDING_KEY) ? boom() : store.setItem(k, v)),
     removeItem: (k: string) => store.removeItem(k),
   };
   vi.spyOn(window, "localStorage", "get").mockImplementation(() => (broken === "read" ? boom() : (ls as Storage)));
   setAdapter({ ...localStorageAdapter(), shared: false });
 }
-function mount() {
+function mount(opts: Parameters<typeof mountApp>[2] = {}) {
   app?.dispose();
   root?.remove();
   root = document.createElement("div");
   document.body.append(root);
-  app = mountApp(root, ROUTES, { skipTitle: true });
+  app = mountApp(root, ROUTES, { skipTitle: true, ...opts });
 }
 const idle = async () => {
   await vi.advanceTimersByTimeAsync(20);
@@ -210,5 +216,81 @@ describe("a half-played route and a failed write", () => {
     app.openLevel(1);
     await play(quiet());
     expect(store.getItem(ROUND_KEY)).toBe(mine);
+  });
+});
+
+/** Click through the door scene, any letter and the closing scene until the finish card shows. */
+async function readThrough() {
+  for (let n = 0; n < 200 && $("done").hidden; n++) {
+    const next =
+      document.querySelector<HTMLButtonElement>(".door-choices:not([hidden]) .door-choice") ??
+      document.querySelector<HTMLButtonElement>('#doorScene [data-door="next"]') ??
+      document.querySelector<HTMLButtonElement>('#letterView [data-letter="next"]');
+    next?.click();
+    await vi.advanceTimersByTimeAsync(100);
+  }
+  expect($("done").hidden).toBe(false);
+}
+
+describe("a village's last route and its closing scene", () => {
+  const spring = NEIGHBOURHOODS[0].routes;
+  const last = ROUTES.findIndex((r) => r.id === springEndingRoute());
+  const scenes = () => vi.mocked(letters.showLetter).mock.calls.filter(([o]) => o.letter.id.startsWith("ending:"));
+
+  /** Every earlier spring lane finished, then the last one played with the campaign's after-route hook. */
+  async function finishVillage(fault: "write" | "read" | "ending") {
+    vi.spyOn(letters, "showLetter");
+    broken = fault;
+    for (const id of spring.slice(0, -1)) recordBest(loadSave(), id, 3, 9);
+    mount({ afterRoute: withEnding(letters.withLetters(doorAfterRoute())) });
+    await solve(last);
+    await readThrough();
+  }
+  const nextVillageOpen = () => {
+    click("routes");
+    expect(app.map.progress.hoods[1].state).toBe("open");
+    expect(app.map.progress.pending).toBeUndefined();
+    expect($("mapEnter").hidden).toBe(false);
+  };
+
+  it.each(["write", "read", "ending"] as const)("opens the next village when storage fails on %s", async (fault) => {
+    await finishVillage(fault);
+    expect(scenes()).toHaveLength(1);
+    expect(store.getItem(ENDING_KEY)).toBeNull();
+    nextVillageOpen();
+    await solve(last);
+    await readThrough();
+    expect(scenes()).toHaveLength(1);
+  });
+
+  it("saves a held scene with the next one that saves", async () => {
+    await finishVillage("ending");
+    expect(Object.keys(stored())).toContain(spring.at(-1));
+    broken = "";
+    markEndingSeen(undefined, "later-route");
+    expect(JSON.parse(store.getItem(ENDING_KEY)!)).toEqual({ seen: true, routes: ["later-route"] });
+  });
+
+  it.each(["requested", "another tab's marker", "another tab's clear"])("forgets it after a reset: %s", async (kind) => {
+    await finishVillage("ending");
+    expect(endingSeen()).toBe(true);
+    const mine = loadSave();
+    broken = "";
+    if (kind === "requested") expect(resetProgress()).toBe(true);
+    else if (kind === "another tab's marker") store.setItem("bramblepost-reset-generation", "other-tab");
+    else {
+      store.removeItem(STARS_KEY);
+      expect(refreshSave(mine)).toBe("reset");
+    }
+    expect(endingSeen()).toBe(false);
+  });
+
+  it("is never seen through a caller's own store", async () => {
+    await finishVillage("ending");
+    const own = memoryAdapter();
+    expect(endingSeen(own)).toBe(false);
+    expect(endingSeen(null)).toBe(false);
+    markEndingSeen({ getItem: () => null, setItem: boom }, "elsewhere");
+    expect(endingSeen(undefined, "elsewhere")).toBe(false);
   });
 });

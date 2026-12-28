@@ -4,11 +4,11 @@
  *   npx tsx tools/scramble.ts <name> <k> <targetPar> <fromSeed> <toSeed>
  *   npx tsx tools/scramble.ts footbridge 6 5 0 100
  */
-import { SUN, allMoves, step, edgesToString, parse, type Board, type Move, type Parcel, type Puzzle } from "../src/engine";
+import { SUN, allMoves, step, edgesToString, logRows, parse, type Board, type Move, type Parcel, type Puzzle } from "../src/engine";
 import { evalLevel, fill, rng } from "./lib/generate";
 
 /** Solved boards ("?" cells are filled at random first). */
-const SOLVED: Record<string, { solved: string[]; parcels: Parcel[]; wind?: Puzzle["wind"] }> = {
+const SOLVED: Record<string, { solved: string[]; parcels: Parcel[]; wind?: Puzzle["wind"]; log?: Puzzle["log"] }> = {
   footbridge: {
     solved: ["B SW ~ ? ?", "? NS ~ ES A", "P NEW =EW NW NS", "? T ~ ? NS", "? ? ~ C NW"],
     parcels: [{ to: "A", kind: "letter" }, { to: "B", kind: "seeds" }, { to: "C", kind: "cat" }],
@@ -81,7 +81,7 @@ if (!L || !to) {
   process.exit(1);
 }
 for (let s = +from; s < +to; s++) {
-  const P = parse({ grid: fill(L.solved, s, MIX), parcels: L.parcels, wind: L.wind });
+  const P = parse({ grid: fill(L.solved, s, MIX), parcels: L.parcels, wind: L.wind, log: L.log });
   const r = rng(s * 31 + 7, 5);
   let v = P.init.slice();
   let last: Move | null = null;
@@ -95,14 +95,17 @@ for (let s = +from; s < +to; s++) {
     last = m;
   }
   const grid = toTokens(P, v);
+  // The logs have drifted k rows: the scrambled level has to start them there.
+  const log = L.log && { ...L.log, starts: logRows(P, +k) };
   const t = Date.now();
-  const res = evalLevel({ grid, parcels: L.parcels, wind: L.wind }, +target, 4e6);
+  const res = evalLevel({ grid, parcels: L.parcels, wind: L.wind, log }, +target, 4e6);
   if (!res) continue;
   const pars = res.map((x) => x.par).filter((x): x is number => x != null);
   const best = pars.length ? Math.min(...pars) : null;
   console.log(`SEED ${s} best ${best} ${res.map((x) => x.o + ":" + x.par + (x.par === best ? `(${x.sol})` : "") + (x.capped ? "C" : "")).join(" ")} ${Date.now() - t}ms`);
   if (best === +target) {
     console.log("  " + JSON.stringify(grid));
+    if (log) console.log("  log " + JSON.stringify(log));
     console.log("  " + JSON.stringify(res.find((x) => x.par === best)!.line));
   }
 }

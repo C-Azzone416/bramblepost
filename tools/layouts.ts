@@ -4,6 +4,7 @@ import type { Mix } from "./lib/generate";
 
 export interface Layout {
   wind?: Puzzle["wind"];
+  log?: Puzzle["log"];
   layout: string[];
   parcels: Parcel[];
   mix: Mix;
